@@ -1,0 +1,19 @@
+flowchart TB
+  Z["Olist ZIP<br/>outside the repo, read-only"] --> PL["Pipeline<br/>supervised ingest + publish"]
+  subgraph PG["PostgreSQL 16, private network, no host port"]
+    direction LR
+    B[("Bronze<br/>raw records")] --> D["dbt build<br/>Silver + Gold models<br/>candidate schema"]
+    D --> PUB[("published snapshot<br/>+ quality evidence")]
+    PUB --> VW["gold.v_* views<br/>approved for the API"]
+    LG[("pipeline ledger")]
+  end
+  PL -- "loader role" --> B
+  PL -- "dbt role, one transaction" --> PUB
+  PL -- "ledger role" --> LG
+  VW -- "read-only API role" --> API["FastAPI<br/>127.0.0.1:8000"]
+  LG -. "monitor views" .-> API
+  LAB["Forecasting Lab<br/>frozen evaluator"] -- "reads Gold" --> VW
+  LAB -- "benchmark report" --> LP["Lab publisher<br/>checks frozen provenance<br/>and the Gold release"]
+  LP -- "atomic write" --> ART["artifacts/forecasting-lab<br/>current.json"]
+  ART -- "read-only mount" --> API
+  API --> UI["React frontend<br/>127.0.0.1:5173<br/>seven workspaces"]

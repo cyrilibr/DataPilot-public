@@ -1,0 +1,86 @@
+{
+  "benchmark": "DP-04B V2",
+  "reference": "3ac79913342538e81e89c76978a48c9c224719eb",
+  "horizon": 8,
+  "min_train": 26,
+  "min_inner": 14,
+  "max_inner_folds": 3,
+  "step": 8,
+  "selection": "pooled validation MAE, ties in listed order",
+  "interval_target": 0.8,
+  "interval_min_folds": 4,
+  "interval_method": "prior outer absolute errors by lead, ceil((n+1)*0.8)",
+  "tail": "exploratory_only",
+  "sensitivity": "leave one validation block out of scoring only",
+  "seed": 42,
+  "threads": 1,
+  "models": {
+    "naive": [
+      {}
+    ],
+    "mean4": [
+      {
+        "window": 4
+      }
+    ],
+    "ses": [
+      {
+        "alpha": 0.3
+      },
+      {
+        "alpha": 0.7
+      }
+    ],
+    "holt": [
+      {
+        "alpha": 0.3,
+        "beta": 0.1,
+        "phi": 0.9
+      },
+      {
+        "alpha": 0.7,
+        "beta": 0.1,
+        "phi": 0.9
+      }
+    ],
+    "arima": [
+      {
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "trend": "n"
+      }
+    ],
+    "xgboost": [
+      {
+        "rounds": 10
+      },
+      {
+        "rounds": 30
+      }
+    ],
+    "lightgbm": [
+      {
+        "rounds": 10
+      },
+      {
+        "rounds": 30
+      }
+    ]
+  },
+  "trees": {
+    "learning_rate": 0.05,
+    "depth": 2,
+    "min_leaf": 4,
+    "features": [
+      "lag1",
+      "lag1-lag2",
+      "lag2-lag3",
+      "lag1-mean4"
+    ],
+    "target": "first difference",
+    "strategy": "recursive"
+  }
+}

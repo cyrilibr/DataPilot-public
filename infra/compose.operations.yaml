@@ -1,0 +1,15 @@
+# DP-06E Phase 1: explicit opt-in Compose override for the read-only Operations API.
+#
+# compose.yaml is NOT modified. Without this override, OPERATIONS_API is unset and
+# /api/v1/operations/* routes remain disabled (404 with zero cache or database work).
+#
+# Usage (trusted single-user local workstation only):
+#   docker compose -f compose.yaml -f infra/compose.operations.yaml --profile api up -d api
+#
+# Preserves the verified loopback host binding (127.0.0.1:8000:8000) defined in compose.yaml,
+# and adds no new service, network, volume, credential, or database privilege.
+# Any non-loopback deployment requires real authentication (see docs/DP06E_OPERATIONS_API.md).
+services:
+  api:
+    environment:
+      OPERATIONS_API: enabled

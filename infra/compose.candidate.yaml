@@ -1,0 +1,233 @@
+# Independent disposable candidate. No extends, live volumes, published ports or pulls.
+x-small: &small
+  profiles: [isolated]
+  pull_policy: never
+  mem_limit: 256m
+  cpus: 0.50
+  pids_limit: 64
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: "no"
+
+x-python: &python
+  <<: *small
+  image: datapilot-warehouse:checks
+  working_dir: /suite
+  entrypoint: ["/usr/bin/env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE=1", "PYTHONPATH=/suite:/parser.whl", "python", "-m"]
+
+x-operator: &operator
+  <<: *python
+  user: "21004:21004"
+  group_add: ["21001"]
+
+services:
+  setup:
+    <<: *python
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID]
+    network_mode: none
+    mem_limit: 512m
+    entrypoint: ["python", "-B", "tests/candidate_setup.py"]
+    command: ["${DP05_GENERATION:-unset}"]
+    environment:
+      PYTHONPATH: /suite:/parser.whl
+    volumes:
+      - database:/database
+      - bootstrap:/bootstrap
+      - recovery:/contain
+      - issuer:/issuer
+      - worker:/worker
+      - api:/api
+      - artifact:/artifact
+      - control:/control
+      - receipt:/receipt
+      - turns:/turns
+      - ../tests:/suite/tests:ro
+      - ../lab:/suite/lab:ro
+      - ../warehouse:/suite/warehouse:ro
+      - ../backend:/suite/backend:ro
+      - ../contracts:/suite/contracts:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  db:
+    profiles: [isolated]
+    image: postgres:16-alpine@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+    pull_policy: never
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    restart: "no"
+    environment:
+      POSTGRES_DB: datapilot
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export POSTGRES_PASSWORD="$$(cat /identity/admin)"
+        export LOADER_PASSWORD="$$(cat /identity/loader)"
+        export DBT_PASSWORD="$$(cat /identity/dbt)"
+        export API_PASSWORD="$$(cat /identity/analytics)"
+        exec docker-entrypoint.sh postgres -c log_min_error_statement=panic -c log_min_messages=panic -c log_parameter_max_length_on_error=0
+    tmpfs: ["/var/lib/postgresql/data:size=384m"]
+    volumes:
+      - database:/identity:ro
+      - pg-socket:/var/run/postgresql
+      - ./bronze.sql:/docker-entrypoint-initdb.d/10.sql:ro
+      - ./silver.sql:/docker-entrypoint-initdb.d/20.sql:ro
+      - ./gold.sql:/docker-entrypoint-initdb.d/30.sql:ro
+      - ./copilot_hba.conf:/copilot_hba.conf:ro
+      - ./candidate_init.sql:/docker-entrypoint-initdb.d/40.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "datapilot"]
+      interval: 1s
+      timeout: 2s
+      retries: 45
+    networks:
+      private: {ipv4_address: 172.30.252.2}
+
+  analytics:
+    <<: *python
+    user: "65534:65534"
+    command: ["backend.candidate", "analytics", "${DP05_CLUSTER:-unset}"]
+    networks:
+      private: {ipv4_address: 172.30.252.5}
+      reports: {ipv4_address: 172.30.253.2}
+    volumes:
+      - api:/identity:ro
+      - ../contracts:/suite/contracts:ro
+      - ../lab/protocol.json:/suite/lab/protocol.json:ro
+      - ../lab/v2_provenance.json:/suite/lab/v2_provenance.json:ro
+      - artifact:/app/artifacts/forecasting-lab:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  bootstrap:
+    <<: *operator
+    labels: {dp.generation: "${DP05_GENERATION:-unset}"}
+    command: ["infra.candidate_operator", "bootstrap", "${DP05_CLUSTER:-unset}", "${DP05_GENERATION:-unset}"]
+    networks:
+      private: {ipv4_address: 172.30.252.6}
+    volumes:
+      - bootstrap:/identity:ro
+      - receipt:/receipt
+      - ./candidate_operator.py:/suite/infra/candidate_operator.py:ro
+      - ./copilot_operator.py:/suite/infra/copilot_operator.py:ro
+      - ./copilot_issuer.py:/suite/infra/copilot_issuer.py:ro
+      - ./copilot_role.sql:/suite/infra/copilot_role.sql:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  contain:
+    <<: *operator
+    profiles: [recovery]
+    command: ["infra.candidate_operator", "contain", "${DP05_CLUSTER:-unset}", "${DP05_GENERATION:-unset}"]
+    networks:
+      private: {ipv4_address: 172.30.252.7}
+    volumes:
+      - recovery:/identity:ro
+      - receipt:/receipt
+      - ./candidate_operator.py:/suite/infra/candidate_operator.py:ro
+      - ./copilot_operator.py:/suite/infra/copilot_operator.py:ro
+      - ./copilot_issuer.py:/suite/infra/copilot_issuer.py:ro
+      - ./copilot_role.sql:/suite/infra/copilot_role.sql:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  issuer:
+    <<: *python
+    logging: {driver: none}
+    labels: {dp.generation: "${DP05_GENERATION:-unset}"}
+    user: "21001:21001"
+    group_add: ["21002"]
+    stdin_open: true
+    command: ["infra.candidate_operator", "issuer", "${DP05_CLUSTER:-unset}", "${DP05_GENERATION:-unset}"]
+    networks:
+      private: {ipv4_address: 172.30.252.4}
+    volumes:
+      - issuer:/identity:ro
+      - receipt:/receipt:ro
+      - control:/control
+      - pg-socket:/var/run/postgresql:ro
+      - ./candidate_operator.py:/suite/infra/candidate_operator.py:ro
+      - ./copilot_operator.py:/suite/infra/copilot_operator.py:ro
+      - ./copilot_issuer.py:/suite/infra/copilot_issuer.py:ro
+      - ./copilot_role.sql:/suite/infra/copilot_role.sql:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  worker:
+    <<: *python
+    logging: {driver: none}
+    labels: {dp.generation: "${DP05_GENERATION:-unset}"}
+    user: "21002:21002"
+    group_add: ["21003"]
+    stdin_open: true
+    command: ["backend.candidate", "worker", "${DP05_CLUSTER:-unset}", "${DP05_GENERATION:-unset}"]
+    networks:
+      private: {ipv4_address: 172.30.252.3}
+    volumes:
+      - worker:/identity:ro
+      - control:/control:ro
+      - turns:/turns
+      - ../contracts/openapi.yaml:/suite/contracts/openapi.yaml:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+
+  router:
+    <<: *small
+    image: haproxy:3.2.6-alpine
+    user: "21003:21003"
+    entrypoint: ["haproxy", "-db", "-f", "/candidate.cfg"]
+    volumes:
+      - ./candidate.cfg:/candidate.cfg:ro
+      - turns:/turns:ro
+    networks:
+      reports: {ipv4_address: 172.30.253.3}
+      entry: {ipv4_address: 172.30.254.2}
+
+  probe:
+    <<: *small
+    image: datapilot-warehouse:checks
+    user: "21005:21005"
+    entrypoint: ["python", "-B", "/probe.py"]
+    volumes:
+      - ../tests/candidate_probe.py:/probe.py:ro
+    networks: [entry]
+
+volumes:
+  database:
+  bootstrap:
+  recovery:
+  issuer:
+  worker:
+  api:
+  control:
+  turns:
+  receipt:
+  artifact:
+  pg-socket:
+
+networks:
+  private:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.252.0/28}]
+  reports:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.253.0/28}]
+  entry:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.254.0/28}]

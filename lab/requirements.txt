@@ -1,0 +1,12 @@
+numpy==2.2.6
+scipy==1.15.3
+statsmodels==0.14.6
+pandas==2.2.3
+patsy==1.0.2
+packaging==25.0
+python-dateutil==2.9.0.post0
+six==1.17.0
+pytz==2026.1
+tzdata==2025.3
+xgboost-cpu==3.0.5
+lightgbm==4.6.0

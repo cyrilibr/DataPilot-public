@@ -1,0 +1,18 @@
+# DP8-01: these bytes are hashed into published identities or validated byte-for-byte, so every checkout must hold the
+# committed LF blobs. Keep this list narrow: tests/line_endings_repo_check.py checks these inputs and sampled unpinned files.
+# Canonical quality inventory (backend.quality.load_inventory: compact JSON plus one LF).
+warehouse/quality_inventory.json  text eol=lf
+# warehouse.gold.revision() inputs (infra/gold.sql is warehouse/gold.sql in the image).
+warehouse/gold.py                 text eol=lf
+warehouse/gold_validation.py      text eol=lf
+infra/gold.sql                    text eol=lf
+warehouse/dbt/**/*.sql            text eol=lf
+warehouse/dbt/**/*.yml            text eol=lf
+# lab.benchmark.manifest() revision_sha256 inputs (frozen in lab/v2_provenance.json).
+lab/benchmark.py                  text eol=lf
+lab/models.py                     text eol=lf
+lab/protocol.json                 text eol=lf
+lab/requirements.txt              text eol=lf
+backend/forecast.py               text eol=lf
+backend/main.py                   text eol=lf
+frontend/src/mock/quality.inventory.json -text

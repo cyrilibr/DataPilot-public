@@ -1,0 +1,20 @@
+# DP-06C isolated acceptance override. Synthetic data only. Used by infra/dp06c_acceptance.py as
+#   docker compose -p dp06c-<run> -f compose.yaml -f infra/compose.dp06c-acceptance.yaml ...
+# with DP06C_RUN (unique, lowercase hex) and DP06C_LAB_DIR set. It never publishes a host port, never reuses the
+# active image tags and never mounts the active Lab artifact directory. See docs/DP06C_ACCEPTANCE.md.
+services:
+  warehouse:
+    image: dp06c-${DP06C_RUN:?Set a unique run id}/warehouse:bronze
+  silver:
+    image: dp06c-${DP06C_RUN:?Set a unique run id}/warehouse:silver
+  checks:
+    image: dp06c-${DP06C_RUN:?Set a unique run id}/warehouse:checks
+  api:
+    ports: !reset []
+    volumes:
+      - type: bind
+        source: ${DP06C_LAB_DIR:?Set an empty scratch directory outside the repository}
+        target: /app/artifacts/forecasting-lab
+        read_only: true
+        bind:
+          create_host_path: false

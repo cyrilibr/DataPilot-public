@@ -1,0 +1,63 @@
+name: DP-06D pipeline acceptance
+
+# Heavy (image build plus real ingestion, dbt and crash scenarios): runs only on the dedicated validation branch and on
+# manual dispatch, never on ordinary pushes or pull requests. The harness generates its own ephemeral database credentials.
+# Docker Hub credentials are scoped to the login step. The redacted report goes to the job summary only.
+on:
+  push:
+    branches: [validation/dp06d-acceptance]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Tooling self-checks (no Docker; DP-06C and ledger checks must stay green)
+        run: python3 -m unittest -q tests/dp06d_tooling_check.py tests/dp06c_tooling_check.py tests/pipeline_repo_check.py
+      - name: Authenticate to Docker Hub
+        id: dockerhub
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -z "$DOCKERHUB_USERNAME" && -z "$DOCKERHUB_TOKEN" ]]; then
+            echo 'Docker Hub credentials unavailable. Using anonymous pulls.'
+            exit 0
+          fi
+          if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
+            echo '::error::Configure both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.'
+            exit 1
+          fi
+          echo 'attempted=true' >> "$GITHUB_OUTPUT"
+          if ! printf '%s\n' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin >/dev/null 2>&1; then
+            echo '::error::Docker Hub login failed. Check the configured credentials and registry availability.'
+            exit 1
+          fi
+      - name: Isolated pipeline acceptance
+        id: acceptance
+        timeout-minutes: 50
+        run: |
+          claim="$RUNNER_TEMP/dp06d-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB.claim"
+          python3 infra/dp06d_acceptance.py --report "$RUNNER_TEMP/dp06d-report.md" --claim "$claim"
+      - name: Evidence report
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/dp06d-report.md" ]; then cat "$RUNNER_TEMP/dp06d-report.md" >> "$GITHUB_STEP_SUMMARY"
+          else echo 'DP-06D acceptance produced no report (harness error before the scenario finished); see the step log.' >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Safety cleanup for this invocation
+        if: always() && steps.acceptance.outcome != 'skipped' && steps.acceptance.outcome != ''
+        run: |
+          claim="$RUNNER_TEMP/dp06d-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB.claim"
+          if ! python3 infra/dp06d_acceptance.py --cleanup-claim "$claim"; then
+            echo 'DP-06D fallback cleanup failed. See the cleanup step log for the ownership or removal failure.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Log out of Docker Hub
+        if: always() && steps.dockerhub.outputs.attempted == 'true'
+        run: docker logout

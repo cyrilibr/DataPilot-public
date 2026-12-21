@@ -1,0 +1,9 @@
+services:
+  warehouse:
+    volumes:
+      - type: bind
+        source: ${OLIST_ARCHIVE:?Set the absolute path to the local Olist ZIP}
+        target: /input/olist.zip
+        read_only: true
+        bind:
+          create_host_path: false

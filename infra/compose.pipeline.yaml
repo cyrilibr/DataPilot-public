@@ -1,0 +1,51 @@
+# DP-06D Phase 2: the durable pipeline CLI as its own container. An OVERRIDE: compose.yaml is not modified.
+#   docker compose -f compose.yaml -f infra/compose.pipeline.yaml --profile pipeline run -d --no-deps pipeline \
+#       run --archive /archive/<file>.zip --source synthetic
+# Needs LOADER_PASSWORD, DBT_PASSWORD, PIPELINE_PASSWORD (three DIFFERENT values; the CLI refuses otherwise) and
+# PIPELINE_ARCHIVE_DIR (a directory the image's unprivileged user can read). The rest of compose.yaml still interpolates
+# POSTGRES_PASSWORD and API_PASSWORD. infra/pipeline.sql must already be applied.
+#
+# Why this shape:
+#  * exec-form entrypoint and `init: false`: the orchestrator IS Linux PID 1 of a private PID namespace, which the CLI
+#    requires for `run` (docs/DP06D.md 12.1). There is no PIPELINE_TEST_MODE here, and there must never be.
+#  * non-root, read-only root filesystem, no capabilities, no new privileges; only /tmp (dbt targets and logs) is writable.
+#  * credentials follow the CLI contract: PGPASSWORD = loader (ingest child), DBT_PASSWORD = publisher (publish child),
+#    PIPELINE_PASSWORD = ledger (supervisor only). The CLI hands each child only its own.
+#  * the archive directory is mounted read-only; the only network is the internal `warehouse` network; no host port.
+services:
+  pipeline:
+    profiles: [pipeline]
+    build:
+      context: .
+      dockerfile: infra/warehouse.Dockerfile
+      target: silver
+    image: datapilot-warehouse:pipeline
+    entrypoint: [python, -m, warehouse.pipeline]
+    command: [status]
+    init: false
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 512
+    environment:
+      PGHOST: db
+      PGDATABASE: datapilot
+      PGPASSWORD: ${LOADER_PASSWORD:?Set a local loader password}
+      DBT_PASSWORD: ${DBT_PASSWORD:?Set a local dbt password}
+      PIPELINE_PASSWORD: ${PIPELINE_PASSWORD:?Set a local pipeline password}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [warehouse]
+    volumes:
+      - type: bind
+        source: ${PIPELINE_ARCHIVE_DIR:?Set the directory that holds the archive}
+        target: /archive
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          size: 268435456  # Docker's default tmpfs mode is already 1777: writable by the unprivileged user

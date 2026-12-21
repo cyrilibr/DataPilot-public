@@ -1,0 +1,11 @@
+# PROPOSED, NOT APPLIED (DP-06A-R). Rename to .gitattributes only after owner approval; see docs/DP06A_R.md.
+# Files hashed by warehouse.gold.revision() are read as raw bytes, so every checkout must hold the committed LF bytes.
+warehouse/gold.py                 text eol=lf
+warehouse/gold_validation.py      text eol=lf
+infra/gold.sql                    text eol=lf
+warehouse/dbt/**/*.sql            text eol=lf
+warehouse/dbt/**/*.yml            text eol=lf
+# Inputs of the catalog snapshot generator (it normalizes anyway; LF keeps diffs and the Docker context identical).
+infra/bronze.sql                  text eol=lf
+docs/METRICS.md                   text eol=lf
+contracts/openapi.yaml            text eol=lf

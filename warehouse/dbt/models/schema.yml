@@ -1,0 +1,125 @@
+version: 2
+sources:
+  - name: bronze
+    tables:
+      - name: records
+      - name: files
+      - name: batches
+models:
+  - name: customers
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+  - name: orders
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('customers')", field: customer_id}
+      - name: order_purchase_timestamp
+        data_tests:
+          - not_null
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [approved, canceled, created, delivered, invoiced, processing, shipped, unavailable]
+  - name: order_items
+    columns:
+      - name: order_item_id
+        data_tests:
+          - not_null
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('orders')", field: order_id}
+      - name: seller_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('sellers')", field: seller_id}
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('products')", field: product_id}
+      - name: price
+        data_tests:
+          - not_null
+      - name: freight_value
+        data_tests:
+          - not_null
+  - name: order_payments
+    columns:
+      - name: payment_sequential
+        data_tests:
+          - not_null
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('orders')", field: order_id}
+      - name: payment_value
+        data_tests:
+          - not_null
+  - name: order_reviews
+    columns:
+      - name: record_number
+        data_tests:
+          - not_null
+          - unique
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('orders')", field: order_id}
+  - name: products
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+          - unique
+  - name: sellers
+    columns:
+      - name: seller_id
+        data_tests:
+          - not_null
+          - unique
+  - name: translations
+    columns:
+      - name: product_category_name
+        data_tests:
+          - not_null
+          - unique
+  - name: geolocation
+    columns:
+      - name: record_number
+        data_tests:
+          - not_null
+          - unique
+  - name: selected_reviews
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments: {to: "ref('orders')", field: order_id}
+      - name: review_score
+        data_tests:
+          - not_null
+      - name: review_answer_timestamp
+        data_tests:
+          - not_null

@@ -1,0 +1,20 @@
+name: DP-06C observability acceptance
+
+on:
+  push:
+    branches: [validation/dp06c]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Tooling self-check (no Docker)
+        run: python3 -m unittest -q tests/dp06c_tooling_check.py
+      - name: Isolated synthetic acceptance
+        run: python3 infra/dp06c_acceptance.py

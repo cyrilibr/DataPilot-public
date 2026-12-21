@@ -1,0 +1,189 @@
+name: Warehouse, API and forecast checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  bronze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Generate ephemeral fixture database passwords
+        run: |
+          for name in POSTGRES_PASSWORD LOADER_PASSWORD DBT_PASSWORD API_PASSWORD PIPELINE_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+      - name: Pipeline SQL and workflow static checks (no database)
+        run: python3 -m unittest -q tests/pipeline_repo_check.py tests/pipeline_monitor_repo_check.py tests/line_endings_repo_check.py tests/lab_runtime_repo_check.py
+      - name: Check Compose and data exclusions
+        run: |
+          docker compose --profile tools config --quiet
+          for path in .env data/raw/archive.zip data/processed/orders.csv archive.zip orders.csv; do
+            git check-ignore -q "$path"
+          done
+          test -z "$(git ls-files -- '*.csv' '*.zip' .env data/raw data/processed)"
+      - name: Authenticate to Docker Hub
+        id: dockerhub
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -z "$DOCKERHUB_USERNAME" && -z "$DOCKERHUB_TOKEN" ]]; then
+            echo 'Docker Hub credentials unavailable. Using anonymous pulls.'
+            exit 0
+          fi
+          if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
+            echo '::error::Configure both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.'
+            exit 1
+          fi
+          echo 'attempted=true' >> "$GITHUB_OUTPUT"
+          if ! printf '%s\n' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin >/dev/null 2>&1; then
+            echo '::error::Docker Hub login failed. Check the configured credentials and registry availability.'
+            exit 1
+          fi
+      - name: Run warehouse, API and forecast tests with synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait db
+          docker compose exec -T db psql -U postgres -d datapilot < infra/silver.sql
+          docker compose exec -T db psql -U postgres -d datapilot < infra/gold.sql
+          docker compose exec -T db psql -U postgres -d datapilot < infra/quality.sql
+          # DP-06D Phase 1a: the ledger and the publication fence are installed BEFORE the suite, so every existing test also
+          # runs through the no-context (manual publication) path. compose.yaml is unchanged: the password is passed per call.
+          for name in POSTGRES_PASSWORD LOADER_PASSWORD DBT_PASSWORD API_PASSWORD; do
+            if output=$(docker compose exec -T -e PIPELINE_PASSWORD="${!name}" db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < infra/pipeline.sql 2>&1); then
+              echo "Pipeline setup accepted a duplicate of $name"
+              exit 1
+            fi
+            if ! grep -Fxq 'ERROR:  Set all four existing credentials and a distinct PIPELINE_PASSWORD (24+ characters)' <<< "$output"; then
+              echo "Pipeline setup failed without the expected validation error for $name"
+              exit 1
+            fi
+          done
+          docker compose exec -T -e PIPELINE_PASSWORD="$PIPELINE_PASSWORD" db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < infra/pipeline.sql
+          # DP-06D Phase 3: the monitoring views. Atomic and repeatable: a broken copy installs nothing, the real file applies twice,
+          # and a failing re-install leaves the installed definitions and grants byte-identical.
+          dbsql() { docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 "$@"; }
+          monitor_print() {
+            dbsql -qAt -c "SELECT coalesce(md5(string_agg(concat_ws('|', c.relname, c.relowner, pg_get_viewdef(c.oid), c.relacl, c.reloptions, (SELECT string_agg(a.attacl::text, ',' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid = c.oid)), '|' ORDER BY c.relname)), 'none') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'gold' AND c.relname LIKE 'v\_pipeline\_%'"
+          }
+          monitor_failure() {
+            # Withhold the final COMMIT, or deliberately commit the probe to prove the fingerprint detects it.
+            sed -e 's/dp06d-m1/dp06d-r1-probe/' -e '/^COMMIT;$/d' infra/pipeline_monitor.sql
+            echo 'GRANT SELECT ON gold.v_pipeline_status TO PUBLIC;'
+            if [[ "$1" == commit ]]; then echo 'COMMIT;'; fi
+            cat <<'SQL'
+          DO $$
+          BEGIN
+              IF strpos(pg_get_viewdef('gold.v_pipeline_status'::regclass), 'dp06d-r1-probe') = 0
+                 OR NOT has_table_privilege('datapilot_loader', 'gold.v_pipeline_status', 'SELECT') THEN
+                  RAISE EXCEPTION 'Monitoring atomicity probe did not change both definition and access';
+              END IF;
+              RAISE EXCEPTION 'DP-06D monitoring atomicity probe reached';
+          END $$;
+          SQL
+          }
+          reject_monitor_probe() {
+            local output
+            if output=$(dbsql 2>&1); then echo 'A broken monitoring install was accepted'; exit 1; fi
+            grep -Fxq 'ERROR:  DP-06D monitoring atomicity probe reached' <<< "$output"
+          }
+          monitor_failure rollback > "$RUNNER_TEMP/pipeline_monitor_broken.sql"
+          reject_monitor_probe < "$RUNNER_TEMP/pipeline_monitor_broken.sql"
+          test "$(monitor_print)" = none
+          dbsql < infra/pipeline_monitor.sql
+          installed="$(monitor_print)"
+          test "$installed" != none
+          dbsql < infra/pipeline_monitor.sql
+          test "$(monitor_print)" = "$installed"
+          reject_monitor_probe < "$RUNNER_TEMP/pipeline_monitor_broken.sql"
+          test "$(monitor_print)" = "$installed"
+          monitor_failure commit > "$RUNNER_TEMP/pipeline_monitor_committed_probe.sql"
+          reject_monitor_probe < "$RUNNER_TEMP/pipeline_monitor_committed_probe.sql"
+          committed="$(monitor_print)"
+          test "$committed" != "$installed"
+          dbsql -c 'REVOKE SELECT ON gold.v_pipeline_status FROM PUBLIC'
+          dbsql < infra/pipeline_monitor.sql
+          test "$(monitor_print)" = "$installed"
+          docker compose build api
+          # -rs lists skips: the quality, real-dbt and catalog parity tests must run, never skip silently.
+          # The Copilot operational suites are separate (DP05_ISOLATED) and are not run by this workflow.
+          docker compose run -T --build --rm -e PIPELINE_PASSWORD -e POSTGRES_PASSWORD checks python -m pytest -q -rs -p no:cacheprovider | tee checks.log
+          if grep -Eq "SKIPPED.*(test_quality|test_catalog|test_gold|test_pipeline|dbt)" checks.log; then
+            echo 'A required warehouse test was skipped'
+            exit 1
+          fi
+          grep -E "^[0-9]+ passed" checks.log
+      - name: Copilot role cannot read quality evidence
+        run: |
+          docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < infra/copilot_role.sql
+          docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < tests/copilot_quality_boundary.sql
+      - name: Pipeline ledger and fence boundary (privileges, ownership, triggers; rolled back)
+        run: docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < tests/pipeline_boundary.sql
+      - name: Pipeline monitoring boundary (exact grants, columns, supervision, identity, window; rolled back)
+        run: docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 < tests/pipeline_monitor_boundary.sql
+      - name: Pipeline monitoring rollback keeps the ledger, the fence and every publication, and reinstalls
+        shell: bash
+        run: |
+          set -euo pipefail
+          dbsql() { docker compose exec -T db psql -U postgres -d datapilot -v ON_ERROR_STOP=1 "$@"; }
+          kept() {
+            dbsql -qAt -c "SELECT md5(concat_ws('|', (SELECT string_agg(t::text, '|' ORDER BY t::text) FROM pipeline.runs t), (SELECT string_agg(t::text, '|' ORDER BY t::text) FROM pipeline.stage_attempts t), (SELECT string_agg(t::text, '|' ORDER BY t::text) FROM pipeline.publications t), (SELECT string_agg(t::text, '|' ORDER BY t::text) FROM published.dataset t), (SELECT string_agg(tgname || tgenabled::text || tgdeferrable::text, '|' ORDER BY tgname) FROM pg_trigger WHERE tgrelid = 'published.dataset'::regclass AND NOT tgisinternal), (SELECT string_agg(c.relname || coalesce(c.relacl::text, ''), '|' ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace = 'pipeline'::regnamespace AND c.relkind = 'r'), (SELECT string_agg(p.proname || coalesce(p.proacl::text, ''), '|' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'pipeline'::regnamespace)))"
+          }
+          grants() { dbsql -qAt -c "SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'datapilot_api'"; }
+          views() { dbsql -qAt -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'gold' AND c.relname LIKE 'v\_pipeline\_%'"; }
+          test "$(grants)" = 7
+          before="$(kept)"
+          dbsql < infra/pipeline_monitor_rollback.sql
+          test "$(kept)" = "$before"      # ledger rows, attributed publications, fence trigger, pipeline ACLs: untouched
+          test "$(views)" = 0
+          test "$(grants)" = 4
+          dbsql < infra/pipeline_monitor_rollback.sql   # idempotent
+          test "$(views)" = 0
+          test "$(grants)" = 4
+          test "$(kept)" = "$before"
+          dbsql < infra/pipeline_monitor.sql            # and the monitoring installs again
+          test "$(views)" = 3
+          test "$(grants)" = 7
+          test "$(kept)" = "$before"
+          dbsql < tests/pipeline_monitor_boundary.sql
+          # Dependency order for a later FULL pipeline rollback (docs/DP06D_MONITORING.md): monitoring first. Reversed, CASCADE drops the
+          # three views silently. Both orders are proven here inside transactions that are rolled back.
+          dbsql <<'SQL'
+          BEGIN;
+          DROP VIEW IF EXISTS gold.v_pipeline_status, gold.v_pipeline_attempts, gold.v_pipeline_runs;
+          DROP TRIGGER pipeline_publication_fence ON published.dataset;
+          DROP SCHEMA pipeline CASCADE;
+          DO $$ BEGIN
+              IF to_regclass('gold.v_pipeline_runs') IS NOT NULL OR to_regnamespace('pipeline') IS NOT NULL THEN
+                  RAISE EXCEPTION 'monitoring-first rollback left objects behind';
+              END IF;
+          END $$;
+          ROLLBACK;
+          BEGIN;
+          DROP TRIGGER pipeline_publication_fence ON published.dataset;
+          DROP SCHEMA pipeline CASCADE;
+          DO $$ BEGIN
+              IF to_regclass('gold.v_pipeline_runs') IS NOT NULL OR to_regclass('gold.v_pipeline_status') IS NOT NULL THEN
+                  RAISE EXCEPTION 'CASCADE was expected to remove the dependent monitoring views';
+              END IF;
+          END $$;
+          ROLLBACK;
+          SQL
+          test "$(kept)" = "$before"
+          test "$(views)" = 3
+      - name: Benchmark V2 synthetic tests
+        run: docker compose run --build --no-deps --rm lab python -m unittest lab.test_lab
+      - name: Stop fixture services
+        if: always()
+        run: docker compose down
+      - name: Log out of Docker Hub
+        if: always() && steps.dockerhub.outputs.attempted == 'true'
+        run: docker logout

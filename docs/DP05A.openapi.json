@@ -1,0 +1,924 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DataPilot Copilot design",
+    "version": "0.2.0",
+    "description": "DP-05A.1 frozen design. See DP05A_COPILOT.md and DP05A_EVALUATION.md for cross-field rules. Not served. Confirmation is a future extension."
+  },
+  "servers": [{"url":"http://localhost:8000"}],
+  "paths": {
+    "/api/v1/copilot/turns": {
+      "post": {
+        "operationId": "createCopilotTurn",
+        "summary": "Interpret one bounded historical analytics question",
+        "description": "Require an approved local Origin and Host. No query parameters. Stateless. Dates use [start_date, end_date).",
+        "parameters": [{"name":"X-DataPilot-Copilot","in":"header","required":true,"schema":{"const":"1"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/CopilotTurn"},
+              "example": {
+                "question": "What was AOV?",
+                "expected_dataset_version": "synthetic-demo-1",
+                "range": {"start_date":"2018-01-08","end_date":"2018-01-09"}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One completed turn. Only answered includes data.",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {"$ref":"#/components/schemas/CopilotAnswered"},
+                    {"$ref":"#/components/schemas/CopilotClarification"},
+                    {"$ref":"#/components/schemas/CopilotRejected"}
+                  ]
+                },
+                "examples": {
+                  "answered": {
+                    "summary": "Deterministic answer on synthetic data with illustrative zero timings",
+                    "value": {
+                      "request_id": "0123456789abcdef0123456789abcdef",
+                      "provider": {"mode":"deterministic","grammar_revision":"en-1","status":"not_applicable"},
+                      "timings_ms": {"total":0,"inference":0,"validation":0,"database":0},
+                      "status": "answered",
+                      "dataset": {
+                        "dataset_version": "synthetic-demo-1",
+                        "source": "synthetic",
+                        "published_at": "2026-01-01T00:00:00Z",
+                        "currency": "BRL",
+                        "coverage": {"start_date":"2018-01-08","end_date":"2018-01-09"}
+                      },
+                      "range": {"start_date":"2018-01-08","end_date":"2018-01-09"},
+                      "answer": "Average delivered merchandise value was BRL 100.00 for 1 eligible order.",
+                      "citation": {"row":0,"column":"value"},
+                      "warning": "HISTORICAL_INCOMPLETE_FOLLOW_UP",
+                      "result": {
+                        "shape": "total",
+                        "evidence": {
+                          "catalog": "gold-1",
+                          "policy": "guard-1",
+                          "template": "total",
+                          "checks": ["meta"],
+                          "view": "gold.v_daily_kpis",
+                          "sql": "SELECT pg_catalog.min(purchase_date) AS first_day, pg_catalog.max(purchase_date) AS last_day, pg_catalog.count(purchase_date) AS days, pg_catalog.sum(orders_placed) AS orders_placed, pg_catalog.sum(delivered_orders) AS delivered_orders, pg_catalog.sum(merchandise_orders) AS merchandise_orders, pg_catalog.sum(gmv_brl) AS gmv_brl, pg_catalog.sum(freight_brl) AS freight_brl, pg_catalog.sum(canceled_orders) AS canceled_orders, pg_catalog.sum(delivery_time_orders) AS delivery_time_orders, pg_catalog.sum(delivery_seconds) AS delivery_seconds, pg_catalog.sum(on_time_eligible_orders) AS on_time_eligible_orders, pg_catalog.sum(on_time_orders) AS on_time_orders, pg_catalog.sum(reviewed_orders) AS reviewed_orders, pg_catalog.sum(review_score_sum) AS review_score_sum FROM gold.v_daily_kpis WHERE purchase_date >= $1 AND purchase_date < $2 LIMIT 1",
+                          "bindings": ["2018-01-08","2018-01-09"]
+                        },
+                        "returned_rows": 1,
+                        "truncated": false,
+                        "table": {
+                          "measure": {"metric":"aov_brl","unit":"BRL","numerator":"gmv_brl","denominator":"merchandise_orders"},
+                          "columns": [
+                            {"name":"start_date","type":"date"},
+                            {"name":"end_date","type":"date"},
+                            {"name":"value","type":"nullable_decimal"},
+                            {"name":"numerator","type":"exact_decimal"},
+                            {"name":"eligible_orders","type":"integer"}
+                          ],
+                          "rows": [["2018-01-08","2018-01-09","100.00","100.00",1]]
+                        },
+                        "visualization": {"kind":"card","value":"value"}
+                      }
+                    }
+                  },
+                  "clarification": {
+                    "value": {
+                      "request_id": "0123456789abcdef0123456789abcdef",
+                      "provider": {"mode":"deterministic","grammar_revision":"en-1","status":"not_applicable"},
+                      "timings_ms": {"total":0,"inference":0,"validation":0,"database":0},
+                      "status": "clarification_required",
+                      "reason": "METRIC",
+                      "message": "Which sales metric do you mean?",
+                      "suggestions": ["Show GMV","Show orders placed"]
+                    }
+                  },
+                  "rejected": {
+                    "value": {
+                      "request_id": "0123456789abcdef0123456789abcdef",
+                      "provider": {"mode":"deterministic","grammar_revision":"en-1","status":"not_applicable"},
+                      "timings_ms": {"total":0,"inference":0,"validation":0,"database":0},
+                      "status": "rejected",
+                      "reason": "UNSUPPORTED",
+                      "message": "Profit requires cost data outside the reporting views."
+                    }
+                  },
+                  "emptyEligibility": {
+                    "summary": "Fixture replay for daily AOV on D3 of synthetic S1, illustrative timings",
+                    "value": {
+                      "request_id": "0123456789abcdef0123456789abcdef",
+                      "provider": {"mode":"fixture","model":"replay","revision":"demo-1","adapter_version":"1","status":"ok"},
+                      "timings_ms": {"total":0,"inference":0,"validation":0,"database":0},
+                      "status": "answered",
+                      "dataset": {
+                        "dataset_version": "synthetic-s1",
+                        "source": "synthetic",
+                        "published_at": "2026-01-01T00:00:00Z",
+                        "currency": "BRL",
+                        "coverage": {"start_date":"2018-01-07","end_date":"2018-01-10"}
+                      },
+                      "range": {"start_date":"2018-01-09","end_date":"2018-01-10"},
+                      "answer": "Average delivered merchandise value is unavailable for this day because no orders were eligible.",
+                      "citation": {"row":0,"column":"value"},
+                      "warning": "HISTORICAL_INCOMPLETE_FOLLOW_UP",
+                      "result": {
+                        "shape": "series",
+                        "evidence": {
+                          "catalog": "gold-1",
+                          "policy": "guard-1",
+                          "template": "day",
+                          "checks": ["meta"],
+                          "view": "gold.v_daily_kpis",
+                          "sql": "SELECT pg_catalog.min(purchase_date) AS first_day, pg_catalog.max(purchase_date) AS last_day, pg_catalog.count(purchase_date) AS days, pg_catalog.sum(orders_placed) AS orders_placed, pg_catalog.sum(delivered_orders) AS delivered_orders, pg_catalog.sum(merchandise_orders) AS merchandise_orders, pg_catalog.sum(gmv_brl) AS gmv_brl, pg_catalog.sum(freight_brl) AS freight_brl, pg_catalog.sum(canceled_orders) AS canceled_orders, pg_catalog.sum(delivery_time_orders) AS delivery_time_orders, pg_catalog.sum(delivery_seconds) AS delivery_seconds, pg_catalog.sum(on_time_eligible_orders) AS on_time_eligible_orders, pg_catalog.sum(on_time_orders) AS on_time_orders, pg_catalog.sum(reviewed_orders) AS reviewed_orders, pg_catalog.sum(review_score_sum) AS review_score_sum FROM gold.v_daily_kpis WHERE purchase_date >= $1 AND purchase_date < $2 GROUP BY pg_catalog.date_trunc('day'::pg_catalog.text, purchase_date::pg_catalog.timestamp) ORDER BY pg_catalog.min(purchase_date) ASC LIMIT 100",
+                          "bindings": ["2018-01-09","2018-01-10"]
+                        },
+                        "returned_rows": 1,
+                        "truncated": false,
+                        "table": {
+                          "measure": {"metric":"aov_brl","unit":"BRL","numerator":"gmv_brl","denominator":"merchandise_orders"},
+                          "columns": [
+                            {"name":"start_date","type":"date"},
+                            {"name":"end_date","type":"date"},
+                            {"name":"value","type":"nullable_decimal"},
+                            {"name":"numerator","type":"exact_decimal"},
+                            {"name":"eligible_orders","type":"integer"}
+                          ],
+                          "rows": [["2018-01-09","2018-01-10",null,"0.00",0]]
+                        },
+                        "visualization": {"kind":"none"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_DENIED",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError403"}}}
+          },
+          "409": {
+            "description": "DATASET_CHANGED",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError409"}}}
+          },
+          "413": {
+            "description": "REQUEST_LIMIT",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError413"}}}
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError415"}}}
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError422"}}}
+          },
+          "429": {
+            "description": "BUSY",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError429"}}}
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError500"}}}
+          },
+          "502": {
+            "description": "PROVIDER_INVALID",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError502"}}}
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE or DATA_UNAVAILABLE or RESULT_LIMIT",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError503"}}}
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT or TURN_TIMEOUT",
+            "headers": {
+              "X-Request-ID": {"required":true,"schema":{"$ref":"#/components/schemas/CopilotRequestId"}},
+              "Cache-Control": {"required":true,"schema":{"const":"no-store"}}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CopilotError504"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CopilotRequestId": {"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"},
+      "CopilotDate": {"type":"string","minLength":10,"maxLength":10,"format":"date","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+      "CopilotRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start_date","end_date"],
+        "properties": {"start_date":{"$ref":"#/components/schemas/CopilotDate"},"end_date":{"$ref":"#/components/schemas/CopilotDate"}}
+      },
+      "CopilotVersion": {"type":"string","minLength":1,"maxLength":256,"pattern":"^[A-Za-z0-9._-]+$"},
+      "CopilotTurn": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question","expected_dataset_version","range"],
+        "properties": {
+          "question": {"type":"string","minLength":1,"maxLength":512,"pattern":"\\S"},
+          "expected_dataset_version": {"$ref":"#/components/schemas/CopilotVersion"},
+          "range": {"$ref":"#/components/schemas/CopilotRange"}
+        }
+      },
+      "CopilotDataset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dataset_version","source","currency","published_at","coverage"],
+        "properties": {
+          "dataset_version": {"$ref":"#/components/schemas/CopilotVersion"},
+          "source": {"type":"string","enum":["olist","synthetic"]},
+          "currency": {"const":"BRL"},
+          "published_at": {"type":"string","minLength":1,"maxLength":40,"format":"date-time","pattern":"Z$"},
+          "coverage": {"$ref":"#/components/schemas/CopilotRange"}
+        }
+      },
+      "CopilotProvider": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mode","grammar_revision","status"],
+            "properties": {"mode":{"const":"deterministic"},"grammar_revision":{"const":"en-1"},"status":{"const":"not_applicable"}}
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mode","model","revision","adapter_version","status"],
+            "properties": {
+              "mode": {"type":"string","enum":["ollama","fixture"]},
+              "model": {"type":"string","minLength":1,"maxLength":128},
+              "revision": {"type":"string","minLength":1,"maxLength":128},
+              "adapter_version": {"type":"string","minLength":1,"maxLength":32},
+              "status": {"type":"string","enum":["ok","unused","unavailable","invalid","timeout"]}
+            }
+          }
+        ]
+      },
+      "CopilotTimings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["total","inference","validation","database"],
+        "properties": {
+          "total": {"type":"integer","minimum":0,"maximum":20000},
+          "inference": {"type":"integer","minimum":0,"maximum":12000},
+          "validation": {"type":"integer","minimum":0,"maximum":20000},
+          "database": {"type":"integer","minimum":0,"maximum":5000}
+        }
+      },
+      "CopilotCount": {"type":"integer","minimum":0,"maximum":9007199254740991},
+      "CopilotDecimal": {"type":"string","minLength":1,"maxLength":33,"pattern":"^(0|[1-9][0-9]{0,29})[.][0-9]{2}$"},
+      "CopilotComponent": {"type":"string","minLength":1,"maxLength":37,"pattern":"^(0|[1-9][0-9]{0,29})([.][0-9]{1,6})?$"},
+      "CopilotTotalCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {
+            "enum": [
+              {"metric":"orders_placed","unit":"orders"},
+              {"metric":"delivered_orders","unit":"orders"},
+              {"metric":"merchandise_orders","unit":"orders"},
+              {"metric":"canceled_orders","unit":"orders"}
+            ]
+          },
+          "columns": {"const":[{"name":"start_date","type":"date"},{"name":"end_date","type":"date"},{"name":"value","type":"integer"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotCount"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        }
+      },
+      "CopilotTotalMoney": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {"enum":[{"metric":"gmv_brl","unit":"BRL"},{"metric":"freight_brl","unit":"BRL"}]},
+          "columns": {"const":[{"name":"start_date","type":"date"},{"name":"end_date","type":"date"},{"name":"value","type":"decimal"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDecimal"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        }
+      },
+      "CopilotTotalRatio": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {
+            "enum": [
+              {"metric":"aov_brl","unit":"BRL","numerator":"gmv_brl","denominator":"merchandise_orders"},
+              {"metric":"avg_delivery_hours","unit":"hours","numerator":"delivery_seconds","denominator":"delivery_time_orders"},
+              {"metric":"avg_review_score","unit":"score","numerator":"review_score_sum","denominator":"reviewed_orders"},
+              {"metric":"on_time_rate_pct","unit":"percent","numerator":"on_time_orders","denominator":"on_time_eligible_orders"},
+              {"metric":"cancellation_rate_pct","unit":"percent","numerator":"canceled_orders","denominator":"orders_placed"}
+            ]
+          },
+          "columns": {
+            "const": [
+              {"name":"start_date","type":"date"},
+              {"name":"end_date","type":"date"},
+              {"name":"value","type":"nullable_decimal"},
+              {"name":"numerator","type":"exact_decimal"},
+              {"name":"eligible_orders","type":"integer"}
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"oneOf":[{"$ref":"#/components/schemas/CopilotDecimal"},{"type":"null"}]},
+                {"$ref":"#/components/schemas/CopilotComponent"},
+                {"$ref":"#/components/schemas/CopilotCount"}
+              ],
+              "items": false,
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        }
+      },
+      "CopilotTotalEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["catalog","policy","template","checks","view","sql","bindings"],
+        "properties": {
+          "catalog": {"const":"gold-1"},
+          "policy": {"const":"guard-1"},
+          "template": {"const":"total"},
+          "checks": {"const":["meta"]},
+          "view": {"const":"gold.v_daily_kpis"},
+          "sql": {"type":"string","minLength":1,"maxLength":4096},
+          "bindings": {
+            "type": "array",
+            "prefixItems": [{"$ref":"#/components/schemas/CopilotDate"},{"$ref":"#/components/schemas/CopilotDate"}],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "CopilotTotal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shape","evidence","returned_rows","truncated","table","visualization"],
+        "properties": {
+          "shape": {"const":"total"},
+          "evidence": {"$ref":"#/components/schemas/CopilotTotalEvidence"},
+          "returned_rows": {"type":"integer","minimum":1,"maximum":1},
+          "truncated": {"const":false},
+          "table": {
+            "oneOf": [
+              {"$ref":"#/components/schemas/CopilotTotalCount"},
+              {"$ref":"#/components/schemas/CopilotTotalMoney"},
+              {"$ref":"#/components/schemas/CopilotTotalRatio"}
+            ]
+          },
+          "visualization": {"const":{"kind":"card","value":"value"}}
+        }
+      },
+      "CopilotSeriesCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {
+            "enum": [
+              {"metric":"orders_placed","unit":"orders"},
+              {"metric":"delivered_orders","unit":"orders"},
+              {"metric":"merchandise_orders","unit":"orders"},
+              {"metric":"canceled_orders","unit":"orders"}
+            ]
+          },
+          "columns": {"const":[{"name":"start_date","type":"date"},{"name":"end_date","type":"date"},{"name":"value","type":"integer"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotCount"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        }
+      },
+      "CopilotSeriesMoney": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {"enum":[{"metric":"gmv_brl","unit":"BRL"},{"metric":"freight_brl","unit":"BRL"}]},
+          "columns": {"const":[{"name":"start_date","type":"date"},{"name":"end_date","type":"date"},{"name":"value","type":"decimal"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDecimal"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        }
+      },
+      "CopilotSeriesRatio": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {
+            "enum": [
+              {"metric":"aov_brl","unit":"BRL","numerator":"gmv_brl","denominator":"merchandise_orders"},
+              {"metric":"avg_delivery_hours","unit":"hours","numerator":"delivery_seconds","denominator":"delivery_time_orders"},
+              {"metric":"avg_review_score","unit":"score","numerator":"review_score_sum","denominator":"reviewed_orders"},
+              {"metric":"on_time_rate_pct","unit":"percent","numerator":"on_time_orders","denominator":"on_time_eligible_orders"},
+              {"metric":"cancellation_rate_pct","unit":"percent","numerator":"canceled_orders","denominator":"orders_placed"}
+            ]
+          },
+          "columns": {
+            "const": [
+              {"name":"start_date","type":"date"},
+              {"name":"end_date","type":"date"},
+              {"name":"value","type":"nullable_decimal"},
+              {"name":"numerator","type":"exact_decimal"},
+              {"name":"eligible_orders","type":"integer"}
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"$ref":"#/components/schemas/CopilotDate"},
+                {"oneOf":[{"$ref":"#/components/schemas/CopilotDecimal"},{"type":"null"}]},
+                {"$ref":"#/components/schemas/CopilotComponent"},
+                {"$ref":"#/components/schemas/CopilotCount"}
+              ],
+              "items": false,
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        }
+      },
+      "CopilotSeriesEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["catalog","policy","template","checks","view","sql","bindings"],
+        "properties": {
+          "catalog": {"const":"gold-1"},
+          "policy": {"const":"guard-1"},
+          "template": {"type":"string","enum":["day","week","month"]},
+          "checks": {"const":["meta"]},
+          "view": {"const":"gold.v_daily_kpis"},
+          "sql": {"type":"string","minLength":1,"maxLength":4096},
+          "bindings": {
+            "type": "array",
+            "prefixItems": [{"$ref":"#/components/schemas/CopilotDate"},{"$ref":"#/components/schemas/CopilotDate"}],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "CopilotSeries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shape","evidence","returned_rows","truncated","table","visualization"],
+        "properties": {
+          "shape": {"const":"series"},
+          "evidence": {"$ref":"#/components/schemas/CopilotSeriesEvidence"},
+          "returned_rows": {"type":"integer","minimum":1,"maximum":100},
+          "truncated": {"const":false},
+          "table": {
+            "oneOf": [
+              {"$ref":"#/components/schemas/CopilotSeriesCount"},
+              {"$ref":"#/components/schemas/CopilotSeriesMoney"},
+              {"$ref":"#/components/schemas/CopilotSeriesRatio"}
+            ]
+          },
+          "visualization": {"oneOf":[{"const":{"kind":"line","x":"start_date","y":"value"}},{"const":{"kind":"none"}}]}
+        }
+      },
+      "CopilotRankCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {"enum":[{"metric":"items_sold","unit":"items"}]},
+          "columns": {"const":[{"name":"category_code","type":"text"},{"name":"category_label","type":"text"},{"name":"value","type":"integer"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"type":"string","minLength":1,"maxLength":128},
+                {"type":"string","minLength":1,"maxLength":128},
+                {"$ref":"#/components/schemas/CopilotCount"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        }
+      },
+      "CopilotRankMoney": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measure","columns","rows"],
+        "properties": {
+          "measure": {"enum":[{"metric":"gmv_brl","unit":"BRL"}]},
+          "columns": {"const":[{"name":"category_code","type":"text"},{"name":"category_label","type":"text"},{"name":"value","type":"decimal"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {"type":"string","minLength":1,"maxLength":128},
+                {"type":"string","minLength":1,"maxLength":128},
+                {"$ref":"#/components/schemas/CopilotDecimal"}
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        }
+      },
+      "CopilotRankEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["catalog","policy","template","checks","view","sql","bindings"],
+        "properties": {
+          "catalog": {"const":"gold-1"},
+          "policy": {"const":"guard-1"},
+          "template": {"type":"string","enum":["rank_gmv","rank_items"]},
+          "checks": {"const":["meta","days","codes"]},
+          "view": {"const":"gold.v_daily_category_sales"},
+          "sql": {"type":"string","minLength":1,"maxLength":4096},
+          "bindings": {
+            "type": "array",
+            "prefixItems": [
+              {"$ref":"#/components/schemas/CopilotDate"},
+              {"$ref":"#/components/schemas/CopilotDate"},
+              {"type":"integer","minimum":1,"maximum":100}
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      },
+      "CopilotRank": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shape","evidence","returned_rows","truncated","available_rows","table","visualization"],
+        "properties": {
+          "shape": {"const":"rank"},
+          "evidence": {"$ref":"#/components/schemas/CopilotRankEvidence"},
+          "returned_rows": {"type":"integer","minimum":0,"maximum":100},
+          "truncated": {"type":"boolean"},
+          "available_rows": {"$ref":"#/components/schemas/CopilotCount"},
+          "table": {"oneOf":[{"$ref":"#/components/schemas/CopilotRankCount"},{"$ref":"#/components/schemas/CopilotRankMoney"}]},
+          "visualization": {"oneOf":[{"const":{"kind":"bar","x":"category_code","y":"value"}},{"const":{"kind":"none"}}]}
+        }
+      },
+      "CopilotAnswered": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_id","provider","timings_ms","status","dataset","range","answer","citation","warning","result"],
+        "properties": {
+          "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+          "provider": {"$ref":"#/components/schemas/CopilotProvider"},
+          "timings_ms": {"$ref":"#/components/schemas/CopilotTimings"},
+          "status": {"const":"answered"},
+          "dataset": {"$ref":"#/components/schemas/CopilotDataset"},
+          "range": {"$ref":"#/components/schemas/CopilotRange"},
+          "answer": {"type":"string","minLength":1,"maxLength":640},
+          "citation": {
+            "oneOf": [
+              {"type":"null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["row","column"],
+                "properties": {"row":{"type":"integer","minimum":0,"maximum":99},"column":{"const":"value"}}
+              }
+            ]
+          },
+          "warning": {"const":"HISTORICAL_INCOMPLETE_FOLLOW_UP"},
+          "result": {
+            "oneOf": [
+              {"$ref":"#/components/schemas/CopilotTotal"},
+              {"$ref":"#/components/schemas/CopilotSeries"},
+              {"$ref":"#/components/schemas/CopilotRank"}
+            ]
+          }
+        }
+      },
+      "CopilotClarification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_id","provider","timings_ms","status","reason","message","suggestions"],
+        "properties": {
+          "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+          "provider": {"$ref":"#/components/schemas/CopilotProvider"},
+          "timings_ms": {"$ref":"#/components/schemas/CopilotTimings"},
+          "status": {"const":"clarification_required"},
+          "reason": {"type":"string","enum":["METRIC","DATES","GRAIN","TOP_N","TOO_MANY_BUCKETS","INTENT_UNCERTAIN"]},
+          "message": {"type":"string","minLength":1,"maxLength":240},
+          "suggestions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"minItems":1,"maxItems":3,"uniqueItems":true}
+        }
+      },
+      "CopilotRejected": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_id","provider","timings_ms","status","reason","message"],
+        "properties": {
+          "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+          "provider": {"$ref":"#/components/schemas/CopilotProvider"},
+          "timings_ms": {"$ref":"#/components/schemas/CopilotTimings"},
+          "status": {"const":"rejected"},
+          "reason": {"type":"string","enum":["UNSUPPORTED","UNSAFE"]},
+          "message": {"type":"string","minLength":1,"maxLength":240}
+        }
+      },
+      "CopilotError403": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["ORIGIN_DENIED"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError409": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["DATASET_CHANGED"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError413": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["REQUEST_LIMIT"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError415": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["UNSUPPORTED_MEDIA"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError422": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["VALIDATION_ERROR"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError429": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["BUSY"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError500": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["INTERNAL_ERROR"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError502": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["PROVIDER_INVALID"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError503": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["PROVIDER_UNAVAILABLE","DATA_UNAVAILABLE","RESULT_LIMIT"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      },
+      "CopilotError504": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error","provider"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["request_id","code","message"],
+            "properties": {
+              "request_id": {"$ref":"#/components/schemas/CopilotRequestId"},
+              "code": {"type":"string","enum":["PROVIDER_TIMEOUT","TURN_TIMEOUT"]},
+              "message": {"type":"string","minLength":1,"maxLength":240}
+            }
+          },
+          "provider": {"oneOf":[{"$ref":"#/components/schemas/CopilotProvider"},{"type":"null"}]}
+        }
+      }
+    }
+  }
+}

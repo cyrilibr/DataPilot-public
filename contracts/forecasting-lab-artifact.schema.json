@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataPilot Forecasting Lab artifact v1",
+  "$comment": "Register the parsed sibling openapi.yaml by its file URI to resolve this reference. See docs/FORECASTING_LAB_API.md for runtime validation rules.",
+  "$ref": "openapi.yaml#/components/schemas/LabArtifact"
+}

@@ -1,0 +1,27 @@
+# DP-06D isolated acceptance override. Synthetic data only. Used by infra/dp06d_acceptance.py as
+#   docker compose --env-file <empty> -p dp06d-<run> -f compose.yaml -f infra/compose.pipeline.yaml \
+#       -f infra/compose.dp06d-acceptance.yaml --profile pipeline ...
+# with DP06D_RUN (unique, lowercase hex) and PIPELINE_ARCHIVE_DIR (a private scratch directory) set. It never reuses the
+# active image tags and publishes no host port. See docs/DP06D_ACCEPTANCE.md.
+x-owner: &owner
+  io.datapilot.dp06d.invocation: ${DP06D_OWNER:?Set the invocation ownership token}
+services:
+  db:
+    labels: *owner
+  warehouse:
+    image: dp06d-${DP06D_RUN:?Set a unique run id}/warehouse:bronze
+  silver:
+    image: dp06d-${DP06D_RUN:?Set a unique run id}/warehouse:silver
+  checks:
+    image: dp06d-${DP06D_RUN:?Set a unique run id}/warehouse:checks
+  pipeline:
+    image: dp06d-${DP06D_RUN:?Set a unique run id}/warehouse:pipeline
+    labels: *owner
+    build:
+      labels: *owner
+volumes:
+  pgdata:
+    labels: *owner
+networks:
+  warehouse:
+    labels: *owner

@@ -1,0 +1,40 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+# JS
+node_modules/
+dist/
+.next/
+playwright-report/
+test-results/
+# Data and outputs
+data/raw/
+data/processed/
+*.zip
+*.csv
+*.parquet
+*.duckdb
+*.sqlite
+mlruns/
+artifacts/
+# Local tooling
+.DS_Store
+Thumbs.db
+.worktrees/
+
+# Local knowledge graph and generated indexes
+graphify-out/
+.graphify/
+warehouse/dbt/target/
+warehouse/dbt/logs/
+warehouse/dbt/.user.yml

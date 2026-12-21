@@ -1,0 +1,36 @@
+flowchart TB
+  S(["pipeline run --archive --source"]) --> A["Admission checks<br/>distinct credentials, bounded timeouts,<br/>no ambient libpq settings,<br/>must be PID 1 of its container"]
+  A -- "invalid" --> E2["exit 2: usage or configuration"]
+  A --> LK{"Global advisory lock<br/>free?"}
+  LK -- "no" --> E3["exit 3: busy"]
+  LK -- "yes" --> R["Create run in the ledger<br/>archive SHA-256, Gold revision, target version"]
+  R --> IN["Ingest stage<br/>child process, loader credential only"]
+  IN --> INX["Check exact nine CSV names and headers<br/>COPY into Bronze in one transaction<br/>recheck the ZIP hash before commit"]
+  INX -- "loaded, or already_loaded for the same SHA-256" --> PB["Publish stage<br/>child process, dbt credential only"]
+  PB --> DBT["dbt build into the candidate schema<br/>Silver + Gold models,<br/>59 inventoried checks"]
+  DBT --> TX{"One transaction"}
+  subgraph TXN["Inside the publication transaction"]
+    direction TB
+    T1["replace_snapshot<br/>all expected models built and passed,<br/>build fenced to this invocation"] --> T2["copy candidate to published"]
+    T2 --> T3["verify_publication<br/>gap-free dates, eligibility and value checks,<br/>category GMV reconciles to daily GMV"]
+    T3 --> T4["retain_quality<br/>evidence must be eligible and reload identically"]
+    T4 --> T5["Publication fence trigger, deferred to COMMIT<br/>attributes the publication to its run,<br/>rejects identity mismatch or missing evidence"]
+  end
+  TX --> T1
+  T5 -- "commit" --> OK["Published snapshot<br/>dataset version = source-SHA256-revision"]
+  T1 -- "any failure" --> RB["Rollback<br/>previous snapshot stays visible"]
+  T3 -- "any failure" --> RB
+  T4 -- "any failure" --> RB
+  T5 -- "fence rejects" --> RB
+  PB -- "dataset version already published" --> AC["Outcome: already_current"]
+  IN -- "classified failure" --> RT{"Retryable?<br/>db_unavailable or lock_busy only"}
+  PB -- "classified failure" --> RT
+  RB --> RT
+  RT -- "yes, within 3 ingest or 2 publish attempts" --> IN
+  RT -- "no" --> FL["Run failed with a closed-vocabulary error class"]
+  OK --> LED[("Ledger<br/>runs, stage attempts, publications")]
+  AC --> LED
+  FL --> LED
+  OK --> QE[("Quality evidence<br/>stored with the dataset")]
+  LED -- "gold.v_pipeline_* views" --> OPS["Operations API, opt-in<br/>Engineering and Monitoring workspaces"]
+  QE -- "gold.v_quality_evidence" --> QAPI["Quality API<br/>Quality Center"]

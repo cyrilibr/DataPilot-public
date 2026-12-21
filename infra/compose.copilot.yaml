@@ -1,0 +1,171 @@
+# Disposable synthetic test project only. Run via test-copilot.ps1.
+services:
+  db:
+    image: postgres:16-alpine@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+    pull_policy: never
+    environment:
+      POSTGRES_DB: datapilot
+      POSTGRES_PASSWORD: ${DP05_ADMIN:?}
+      LOADER_PASSWORD: ${DP05_LOADER:?}
+      DBT_PASSWORD: ${DP05_DBT:?}
+      API_PASSWORD: ${DP05_API:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    command: [postgres, -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0, -c, log_min_messages=panic]
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - pg-socket:/var/run/postgresql
+      - ./bronze.sql:/docker-entrypoint-initdb.d/10.sql:ro
+      - ./silver.sql:/docker-entrypoint-initdb.d/20.sql:ro
+      - ./gold.sql:/docker-entrypoint-initdb.d/30.sql:ro
+      - ./copilot_hba.conf:/copilot_hba.conf:ro
+      - ./copilot_init.sql:/docker-entrypoint-initdb.d/40.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "datapilot"]
+      interval: 1s
+      timeout: 2s
+      retries: 45
+    networks:
+      isolated:
+        ipv4_address: 172.30.251.2
+  checks:
+    image: datapilot-warehouse:checks
+    pull_policy: never
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ "${DP05_PHASE:-checks}" = operational ]; then
+          exec python -m pytest -q -p no:cacheprovider --tb=short tests/test_copilot_postgres.py::test_prepare_operator_load
+        fi
+        if [ "${DP05_PHASE:-checks}" = regress ]; then
+          python -m pytest -q -x -p no:cacheprovider --tb=short --show-capture=no \
+            tests/test_bronze.py tests/test_silver.py tests/test_gold.py \
+            tests/test_api.py::test_cohorts_and_categories tests/test_api.py::test_consistent_snapshot tests/test_api.py::test_failures \
+            tests/test_forecast.py::test_published_synthetic_arrivals tests/test_forecasting_lab_api.py::test_gold_snapshot_replacement
+          exit 0
+        fi
+        python -m pytest -q -x -p no:cacheprovider --tb=short tests/test_copilot.py tests/test_copilot_guard.py tests/test_copilot_results.py tests/test_copilot_control.py
+        API_PASSWORD=unused-mock-only python -m pytest -q -x -p no:cacheprovider --tb=short \
+          tests/test_api.py::test_routes_and_document tests/test_api.py::test_bad_parameters tests/test_api.py::test_unpublished \
+          tests/test_olist.py tests/test_forecast.py tests/test_forecasting_lab_api.py \
+          -k 'not published_synthetic_arrivals and not gold_snapshot_replacement'
+        python -m pytest -q -x -p no:cacheprovider --tb=short tests/test_copilot_http.py tests/test_candidate.py tests/candidate
+        python -m pytest -q -x -s -p no:cacheprovider --tb=short tests/test_copilot_postgres.py
+    working_dir: /suite
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      PYTHONPATH: /suite:/parser.whl
+      PYTHONDONTWRITEBYTECODE: "1"
+      DP05_ADMIN: ${DP05_ADMIN:?}
+      DP05_COPILOT: ${DP05_COPILOT:?}
+      DP05_ISOLATED: synthetic
+      PGHOST: db
+      PGDATABASE: datapilot
+      PGUSER: datapilot_loader
+      PGPASSWORD: ${DP05_LOADER:?}
+      DBT_PASSWORD: ${DP05_DBT:?}
+      API_PASSWORD: ${DP05_API:?}
+      HOME: /tmp
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      DBT_PROFILES_DIR: /suite/warehouse/dbt
+      DBT_PROJECT_DIR: /suite/warehouse/dbt
+      DBT_TARGET_PATH: /tmp/target
+      DBT_LOG_PATH: /tmp/dbt-logs
+    volumes:
+      - ../backend:/suite/backend:ro
+      - ../tests:/suite/tests:ro
+      - ../contracts:/suite/contracts:ro
+      - ../docs/DP05A.openapi.json:/suite/docs/DP05A.openapi.json:ro
+      - ../lab:/suite/lab:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/ingest.py:/suite/warehouse/ingest.py:ro
+      - ../warehouse/gold.py:/suite/warehouse/gold.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ./gold.sql:/suite/warehouse/gold.sql:ro
+      - ../warehouse/dbt:/suite/warehouse/dbt:ro
+      - ../warehouse/silver.py:/suite/warehouse/silver.py:ro
+      - ../warehouse/olist.py:/suite/warehouse/olist.py:ro
+      - ./copilot_operator.py:/suite/infra/copilot_operator.py:ro
+      - ./candidate_operator.py:/suite/infra/candidate_operator.py:ro
+      - ./candidate_supervisor.py:/suite/infra/candidate_supervisor.py:ro
+      - ./copilot_issuer.py:/suite/infra/copilot_issuer.py:ro
+      - ./compose.candidate.yaml:/suite/infra/compose.candidate.yaml:ro
+      - ./candidate.cfg:/suite/infra/candidate.cfg:ro
+      - ./copilot_role.sql:/suite/infra/copilot_role.sql:ro
+      - ./copilot_hba.conf:/suite/infra/copilot_hba.conf:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      isolated:
+        ipv4_address: 172.30.251.3
+  setup:
+    image: datapilot-warehouse:checks
+    pull_policy: never
+    user: "0:0"
+    network_mode: none
+    volumes: [control:/control]
+    command: ["sh", "-ec", "chmod 0750 /control && chown 21001:21002 /control"]
+  issuer:
+    image: datapilot-warehouse:checks
+    pull_policy: never
+    user: "21001:21001"
+    group_add: ["21002"]
+    cap_drop: [ALL]
+    read_only: true
+    working_dir: /suite
+    command: ["python", "-m", "ops_fixture", "issuer"]
+    environment:
+      <<: &common
+        PYTHONPATH: /suite:/parser.whl
+        PYTHONDONTWRITEBYTECODE: "1"
+        DP05_CLUSTER: ${DP05_CLUSTER:-}
+        DP05_KEY: ${DP05_KEY:?}
+      DP05_ADMIN: ${DP05_ADMIN:?}
+    volumes:
+      - control:/control
+      - pg-socket:/var/run/postgresql:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ./copilot_operator.py:/suite/infra/copilot_operator.py:ro
+      - ./copilot_issuer.py:/suite/infra/copilot_issuer.py:ro
+      - ../tests/ops_fixture.py:/suite/ops_fixture.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+    networks:
+      isolated:
+        ipv4_address: 172.30.251.4
+  worker:
+    image: datapilot-warehouse:checks
+    pull_policy: never
+    user: "21002:21002"
+    cap_drop: [ALL]
+    read_only: true
+    working_dir: /suite
+    command: ["python", "-m", "ops_fixture", "worker"]
+    environment:
+      <<: *common
+      DP05_COPILOT: ${DP05_COPILOT:?}
+      DP05_SCENARIO: ${DP05_SCENARIO:-normal}
+    volumes:
+      - control:/control:ro
+      - ../backend:/suite/backend:ro
+      - ../warehouse/__init__.py:/suite/warehouse/__init__.py:ro
+      - ../warehouse/gold_validation.py:/suite/warehouse/gold_validation.py:ro
+      - ../contracts/openapi.yaml:/suite/contracts/openapi.yaml:ro
+      - ../tests/ops_fixture.py:/suite/ops_fixture.py:ro
+      - ${DP05_WHEEL:?}:/parser.whl:ro
+    networks:
+      isolated:
+        ipv4_address: 172.30.251.3
+volumes:
+  control:
+  pg-socket:
+networks:
+  isolated:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.251.0/28

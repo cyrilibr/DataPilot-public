@@ -1,0 +1,12 @@
+datapilot:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: 5432
+      dbname: "{{ env_var('PGDATABASE') }}"
+      user: datapilot_dbt
+      password: "{{ env_var('DBT_ENV_SECRET_PASSWORD') }}"
+      schema: "{{ env_var('DP_SCHEMA', 'silver') }}"
+      threads: 2

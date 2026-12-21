@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph ROLES["Database roles"]
+    LD["datapilot_loader<br/>insert raw records and batch metadata<br/>cannot read raw records"]
+    DB["datapilot_dbt<br/>read Bronze, build candidate and published"]
+    PP["datapilot_pipeline<br/>writes the ledger by column-level grants,<br/>reads batch, dataset and evidence identity,<br/>cannot write publications"]
+    AP["datapilot_api<br/>read-only by default, 2 s statement timeout"]
+  end
+  subgraph SCH["PostgreSQL schemas"]
+    BR[("bronze")]
+    CA[("candidate")]
+    PB[("published")]
+    LG[("pipeline ledger")]
+    VW["gold views<br/>v_dataset, v_daily_kpis,<br/>v_daily_category_sales,<br/>v_quality_evidence,<br/>v_pipeline_runs, v_pipeline_attempts,<br/>v_pipeline_status"]
+  end
+  LD -- "INSERT" --> BR
+  DB -- "SELECT" --> BR
+  DB --> CA
+  DB -- "INSERT, DELETE" --> PB
+  PP --> LG
+  PB --> VW
+  LG --> VW
+  AP -- "SELECT on these views only" --> VW
+  AP -. "no privilege" .-> BR
+  AP -. "no privilege" .-> PB
+  AP -. "no privilege" .-> LG
+  VW --> API["FastAPI, 127.0.0.1:8000<br/>GET routes, request validation,<br/>strict response contract"]
+  CAT["Build-time catalog snapshot<br/>and quality inventory<br/>inside the API image"] --> API
+  API --> BRW["Browser, allowlisted origins<br/>GET only, no credentials"]
+  OPS["Operations routes<br/>off unless OPERATIONS_API=enabled,<br/>exactly one allowed Origin required"] --- API
+  subgraph CPL["Copilot: disposable synthetic test project only"]
+    direction TB
+    Q["Question"] --> PL["Deterministic planner<br/>closed plan shapes, no LLM"]
+    PL --> RG["Closed registry<br/>of fixed statements"]
+    RG --> GD["guard-1<br/>SQLGlot parse of the exact bytes,<br/>approved views and columns only"]
+    GD --> EX["Executor<br/>read-only repeatable-read transaction,<br/>2 s timeout, 100 rows maximum"]
+    EX --> EV["Answer with executed query,<br/>view names, snapshot and truncation evidence"]
+  end
+  CR["datapilot_copilot<br/>column-level SELECT on the three reporting views"] --> EX
+  VW --> CR
+  STOCK["Stock API: route mounted,<br/>no executor configured,<br/>requests refused as unavailable"] -.- API

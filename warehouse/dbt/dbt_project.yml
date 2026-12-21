@@ -1,0 +1,7 @@
+name: datapilot
+version: '1.0'
+profile: datapilot
+models:
+  datapilot:
+    +materialized: table
+    +post-hook: "comment on table {{ this }} is '{{ invocation_id }}'"

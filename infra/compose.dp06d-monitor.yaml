@@ -1,0 +1,27 @@
+# DP-06D Phase 3 isolated monitoring acceptance. Synthetic data only. Layered ON TOP of infra/compose.dp06d-acceptance.yaml by
+# infra/dp06d_monitor_acceptance.py:
+#   docker compose --env-file <empty> -p dp06d-<run> -f compose.yaml -f infra/compose.pipeline.yaml \
+#       -f infra/compose.dp06d-acceptance.yaml -f infra/compose.dp06d-monitor.yaml --profile pipeline --profile api ...
+# with DP06D_RUN, DP06D_OWNER, PIPELINE_ARCHIVE_DIR and DP06D_LAB_DIR (an EMPTY scratch directory) set. It adds only the API
+# service of this project: its own image tag, the invocation ownership label, NO host port (the harness reaches it with
+# `docker exec` against 127.0.0.1:8000 inside the container) and an empty scratch directory instead of the Lab artifacts.
+# It does not touch the pipeline service, the database service or any accepted file. See docs/DP06D_MONITORING_ACCEPTANCE.md.
+x-owner: &owner
+  io.datapilot.dp06d.invocation: ${DP06D_OWNER:?Set the invocation ownership token}
+services:
+  api:
+    image: dp06d-${DP06D_RUN:?Set a unique run id}/warehouse:api
+    labels: *owner
+    build:
+      labels: *owner
+    ports: !reset []
+    volumes:
+      - type: bind
+        source: ${DP06D_LAB_DIR:?Set an empty scratch directory outside the repository}
+        target: /app/artifacts/forecasting-lab
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  api:
+    labels: *owner

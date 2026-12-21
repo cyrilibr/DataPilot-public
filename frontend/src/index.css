@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+/* Instrument Sans, a calm grotesque. Headings sit at weight 500; figures are tabular everywhere they are compared. */
+@import '@fontsource-variable/instrument-sans/index.css';
+
+/* `dark:` follows the app's theme toggle (data-theme), never the OS preference. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * HORIZON. Two hand-tuned themes: Brume (a pale morning mist) and Ardoise (deep slate at dusk).
+ * Stable token names (--bg, --panel, --ink-*, --line, --accent, --graphite …) are read by components and Recharts strings.
+ * --graphite is the second series: a soft terracotta beside the slate-blue accent.
+ */
+:root, [data-theme='light'] {
+  color-scheme: light;
+  --frame: #e4e8ea;            /* the plane the canvas rests on */
+  --bg: #eef1f1;               /* canvas, never pure white */
+  --panel: #f8f9f8;            /* raised surface */
+  --panel-2: #f3f5f5;
+  --sunken: #e7ebec;
+  --ink: #1a2431; --ink-2: #435060; --ink-3: #586270;
+  --line: #dbe0e3; --edge: #c4ccd3; --hover: rgb(40 64 96 / 0.055);
+  --accent: #33507a; --accent-soft: #e0e7ef; --accent-ink: #f5f7f8;
+  /* Forecasting Lab heat steps 0-5: accent share of each cell fill. Step 5 carries the inverse ink, so it is deepened until that ink reaches 4.5:1. */
+  --heat-0: 5%; --heat-1: 14%; --heat-2: 26%; --heat-3: 40%; --heat-4: 56%; --heat-5: 82%;
+  --positive: #44705a; --positive-soft: #e0ebe4;
+  --caution: #9a5136; --caution-soft: #f4e6dd;
+  --danger: #ad3f2e;
+  --proposal: #7c6a8e;
+  --graphite: #c8775a;
+  --sage: #8ea595; --sand: #e4cfc2;
+  --glass: rgb(255 255 255 / 0.55);
+  --rim: rgb(255 255 255 / 0.7);           /* inner top highlight of a surface */
+  --shadow: 0 1px 0 rgb(26 36 49 / 0.03), 0 1px 2px rgb(26 36 49 / 0.05), 0 6px 16px -10px rgb(26 36 49 / 0.12);
+  --shadow-float: 0 32px 72px -24px rgb(26 36 49 / 0.32), 0 12px 24px -12px rgb(26 36 49 / 0.14), 0 0 0 1px rgb(26 36 49 / 0.06);
+  --scrim: rgb(20 28 40 / 0.34);
+}
+[data-theme='dark'] {
+  /* ATLAS night: graphite with a blue undertone, glass surfaces, a teal accent and pale gold touches. */
+  color-scheme: dark;
+  --frame: #0a0d12;
+  --bg: #0d1016;
+  --panel: #12161d;
+  --panel-2: #151a22;
+  --sunken: #181d25;
+  --ink: #eceef1; --ink-2: #b2b8c2; --ink-3: #8b93a0;
+  --line: #22262e; --edge: #313641; --hover: rgb(190 205 230 / 0.055);
+  --accent: #2dd4bf; --accent-soft: #10302c; --accent-ink: #032420;
+  /* Heat steps 0-5. Step 4 is eased from 56% so its light ink reaches 4.5:1 on the teal mix. */
+  --heat-0: 5%; --heat-1: 14%; --heat-2: 26%; --heat-3: 40%; --heat-4: 52%; --heat-5: 72%;
+  --positive: #7fd8ac; --positive-soft: #133126;
+  --caution: #e8c37a; --caution-soft: #2f2817;
+  --danger: #f29a92;
+  --proposal: #b9a3ec;
+  --graphite: #8197b6;          /* steel: the second series */
+  --gold: #e8c37a;
+  --sage: #5f8f88; --sand: #0f2b2a;
+  --glass: rgb(20 24 30 / 0.62);
+  --rim: rgb(255 255 255 / 0.045);
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.025), 0 10px 24px -14px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.05), 0 16px 32px -8px rgb(0 0 0 / 0.5), 0 40px 80px -24px rgb(0 0 0 / 0.6);
+  --scrim: rgb(4 6 10 / 0.6);
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, -apple-system, 'SF Pro Text', 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  --color-frame: var(--frame); --color-bg: var(--bg); --color-panel: var(--panel); --color-panel2: var(--panel-2); --color-sunken: var(--sunken);
+  --color-ink: var(--ink); --color-ink2: var(--ink-2); --color-ink3: var(--ink-3);
+  --color-line: var(--line); --color-edge: var(--edge); --color-hover: var(--hover);
+  --color-accent: var(--accent); --color-accentsoft: var(--accent-soft); --color-accentink: var(--accent-ink);
+  --color-positive: var(--positive); --color-positivesoft: var(--positive-soft);
+  --color-caution: var(--caution); --color-cautionsoft: var(--caution-soft);
+  --color-danger: var(--danger); --color-proposal: var(--proposal); --color-scrim: var(--scrim);
+  --color-terra: var(--graphite); --color-sage: var(--sage);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-feature-settings: 'ss01'; }
+body { margin: 0; transition: background-color 0.4s; }
+h1, h2, h3 { font-weight: 500; }
+/* The mark: slate sky and a dawn sun in light, the Atlas teal night and a pale gold moon in dark. */
+:root, [data-theme='light'] { --bm-1: #3d5d8a; --bm-2: #2a4266; --bm-sun: #e9c7b2; }
+[data-theme='dark'] { --bm-1: #17605a; --bm-2: #0b2e2c; --bm-sun: #e8c37a; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; letter-spacing: -0.01em; }
+/* Display figures: tight tracking that grows with size, weight 500, so large numerals read calm and exact. */
+.display { font-weight: 500; letter-spacing: -0.035em; line-height: 1.04; }
+@layer base { :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+kbd { font: 500 11px/1 var(--font-sans); padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink-3); background: var(--panel-2); box-shadow: 0 1px 0 var(--edge); }
+
+/* A raised surface: a faint top-down gradient, a 1px inner rim of light, layered soft shadows. */
+.surface {
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--rim), var(--shadow);
+}
+/* Pointer light: surfaces with .lit carry a soft glow that follows the mouse (--mx, --my set by useLight). */
+/* Dark glass: a faint top light over graphite, an inner 1px edge. */
+[data-theme='dark'] .surface {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.012) 45%), var(--panel);
+  border-color: rgb(255 255 255 / 0.065);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 14px 30px -18px rgb(0 0 0 / 0.7);
+}
+.lit { position: relative; isolation: isolate; }
+.lit::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -40%), color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%);
+  opacity: 0; transition: opacity 0.5s var(--ease-out-quint);
+}
+.lit:hover::after { opacity: 1; }
+
+.skeleton { background: linear-gradient(90deg, var(--hover) 0%, var(--line) 50%, var(--hover) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.recharts-wrapper:focus, .recharts-surface:focus { outline: none; }
+.recharts-wrapper:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+
+/* Provenance strokes: how a fact was obtained, drawn as a line style and always paired with words. */
+.prov { display: inline-block; width: 18px; border-top: 2px solid var(--ink); }
+.prov[data-kind='docs'] { border-top-style: dashed; border-color: var(--ink-3); }
+.prov[data-kind='browser'] { border-top-style: dotted; border-color: var(--ink-3); }
+.prov[data-kind='mock'] { border-top-style: dotted; border-color: var(--accent); }
+.prov[data-kind='proposed'] { border-top-style: dashed; border-color: var(--proposal); }
+
+dialog { color: inherit; }
+dialog::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
+
+/* ---------- Landing: the Horizon scene ---------- */
+/* Landing palette. Light is Horizon at dawn; dark is the Atlas night over the same landscape. */
+.horizon {
+  --l-ink: #17212d; --l-ink2: #45515f; --l-ink3: #4f5966; --l-chip: rgb(238 241 241 / 0.92); --l-link: #33507a; --l-hover: #1a2431;
+  --l-cta: #33507a; --l-cta-ink: #f5f7f8; --l-cta-hover: #2b4568; --l-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 16px -8px rgb(51 80 122 / 0.7);
+  --l-nav: rgb(238 241 241 / 0.65); --l-nav-line: rgb(26 36 49 / 0.07);
+  --l-sky: linear-gradient(180deg,#c3ccd6 0%,#cfd6dc 16%,#dedcdb 32%,#e9ddd3 44%,#ecdfd5 52%,#e8ebea 78%);
+  --l-fog: #e8ebea;
+  --l-ch1: linear-gradient(180deg,#e8ebea 0%,#e6e9ea 100%);
+  --l-ch2: linear-gradient(180deg,#e6e9ea 0%,#e2e6e9 100%);
+  --l-ch3: linear-gradient(180deg,#e2e6e9 0%,#e6e0dc 55%,#e9dcd2 100%);
+  /* Pixel stops, so the dusk is dark before the chapter text starts however tall the chapter is. */
+  --l-ch4: linear-gradient(180deg,#e9dcd2 0px,#a89996 40px,#4a5263 150px,#2b333f 45%,#222a35 100%);
+  --l-close: linear-gradient(180deg,#222a35 0%,#2a3240 30%,#4a4b59 52%,#6e6067 64%,#262d39 80%,#151b24 100%);
+  --l-foot: #151b24;
+  color: var(--l-ink); background: #e9ece9;
+}
+[data-theme='dark'] .horizon {
+  --l-ink: #eceef1; --l-ink2: #a9b1bc; --l-ink3: #8f97a4; --l-chip: rgb(11 14 20 / 0.88); --l-link: #5eead4; --l-hover: #ffffff;
+  --l-cta: linear-gradient(180deg,#5eead4,#2dd4bf); --l-cta-ink: #03201d; --l-cta-hover: linear-gradient(180deg,#7ff0de,#3ddcc8);
+  --l-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 0 0 1px rgb(45 212 191 / 0.5), 0 8px 24px -8px rgb(45 212 191 / 0.55);
+  --l-nav: rgb(11 14 20 / 0.7); --l-nav-line: rgb(255 255 255 / 0.06);
+  --l-sky: linear-gradient(180deg,#0a0d12 0%,#0b0f15 22%,#0e141b 40%,#111a21 50%,#0f161c 60%,#0d1116 80%);
+  --l-fog: #0d1116;
+  --l-ch1: linear-gradient(180deg,#0d1116 0%,#0d1117 100%);
+  --l-ch2: linear-gradient(180deg,#0d1117 0%,#0e1219 100%);
+  --l-ch3: linear-gradient(180deg,#0e1219 0%,#11161c 55%,#13171b 100%);
+  --l-ch4: linear-gradient(180deg,#13171b 0%,#0f1318 30%,#0b0e14 100%);
+  --l-close: linear-gradient(180deg,#0b0e14 0%,#0c1117 40%,#0f1a1d 60%,#0c1015 80%,#080a0e 100%);
+  --l-foot: #080a0e;
+  background: #0b0e14;
+}
+[data-theme='dark'] .horizon .grain { mix-blend-mode: overlay; opacity: 0.05; }
+.horizon .grain {
+  position: fixed; inset: -50%; pointer-events: none; z-index: 70; opacity: 0.07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .12 0 0 0 0 .16 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain { 0%,100% { transform: translate(0,0) } 20% { transform: translate(-3%,2%) } 40% { transform: translate(2%,-3%) } 60% { transform: translate(-2%,-1%) } 80% { transform: translate(3%,3%) } }
+@keyframes drift { from { transform: translateX(-4%) } to { transform: translateX(4%) } }
+.mist { animation: drift 38s ease-in-out infinite alternate; }
+.mist-slow { animation: drift 60s ease-in-out infinite alternate-reverse; }
+@keyframes breathe { 0%,100% { opacity: .85 } 50% { opacity: 1 } }
+.sun { animation: breathe 9s ease-in-out infinite; }
+@keyframes caret { 50% { opacity: 0 } }
+.caret { animation: caret 1s steps(1) infinite; }
+
+.screen { min-height: 100svh; }
+.still .screen { min-height: 940px; }
+/* The landing's primary action: slate blue at dawn, the Atlas teal at night. */
+.cta { background: var(--l-cta); color: var(--l-cta-ink); box-shadow: var(--l-cta-shadow); }
+.cta:hover { background: var(--l-cta-hover); }
+/* Still mode: a headless capture browser sees every element at its final state, with no infinite loops. */
+.still .grain, .still .mist, .still .mist-slow, .still .sun { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

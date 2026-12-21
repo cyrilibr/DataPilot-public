@@ -1,0 +1,17 @@
+flowchart TB
+  G[("Gold<br/>weekly all-status order arrivals<br/>110 interior Monday weeks on Olist")] --> SC["Series checks<br/>one row per day, no gaps,<br/>zeros kept, boundary weeks excluded"]
+  SC --> PR["Frozen protocol<br/>lab/protocol.json,<br/>committed before any comparison"]
+  PR --> CV["Rolling origin<br/>9 blocks of 8 weeks,<br/>training prefixes 30 to 94 weeks"]
+  CV --> MD["7 models<br/>naive, mean4, ses, holt,<br/>arima, xgboost, lightgbm<br/>tuning on earlier inner blocks only"]
+  MD --> VAL["Validation split<br/>72 scored weeks,<br/>selection by pooled MAE"]
+  MD --> TAIL["Exploratory tail split<br/>final 8 weeks,<br/>never used to select, tune or calibrate"]
+  MD --> SENS["Sensitivity<br/>leave one fold out of scoring"]
+  VAL --> RP["Report JSON<br/>metrics, intervals, diagnostics,<br/>manifest: Python, packages, settings, evaluator revision"]
+  TAIL --> RP
+  SENS --> RP
+  RP --> PUB["lab-publisher<br/>JSON schema and cross-field checks,<br/>manifest equals frozen provenance,<br/>Gold identity equals the current release"]
+  PUB -- "any mismatch" --> KEEP["Rejected, previous artifact kept"]
+  PUB -- "valid, under an exclusive lock" --> ART[("artifacts/forecasting-lab/current.json<br/>1 comparison + 14 backtests<br/>atomic replace")]
+  ART --> API["API, read-only mount<br/>per request: compare dataset version, source<br/>and coverage with gold.v_dataset<br/>in one repeatable-read snapshot"]
+  API -- "match" --> UI["Forecasting Lab workspace<br/>labelled historical evaluation only"]
+  API -- "missing, stale or invalid: 503" --> UN["Workspace shows no publication"]

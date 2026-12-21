@@ -1,0 +1,132 @@
+x-warehouse: &warehouse
+  build: &warehouse-build
+    context: .
+    dockerfile: infra/warehouse.Dockerfile
+    target: bronze
+  image: datapilot-warehouse:bronze
+  profiles: [tools]
+  environment: &loader-env
+    PGHOST: db
+    PGDATABASE: datapilot
+    PGUSER: datapilot_loader
+    PGPASSWORD: ${LOADER_PASSWORD:?Set a local loader password}
+  depends_on:
+    db:
+      condition: service_healthy
+  networks: [warehouse]
+
+services:
+  db:
+    image: postgres:16-alpine@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+    environment:
+      POSTGRES_DB: datapilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local bootstrap password}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      LOADER_PASSWORD: ${LOADER_PASSWORD:?Set a local loader password}
+      DBT_PASSWORD: ${DBT_PASSWORD:?Set a local dbt password}
+      API_PASSWORD: ${API_PASSWORD:?Set a local API password}
+    command: [postgres, -c, log_min_error_statement=panic, -c, log_error_verbosity=terse]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$LOADER_PASSWORD" psql -w -h 127.0.0.1 -U datapilot_loader
+          -d datapilot -qAtc 'SELECT 1 FROM bronze.batches LIMIT 0'
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - type: bind
+        source: ./infra/bronze.sql
+        target: /docker-entrypoint-initdb.d/10-bronze.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [warehouse]
+
+  warehouse:
+    <<: *warehouse
+    command: [python, -m, warehouse.ingest, /input/olist.zip]
+
+  silver: &silver
+    <<: *warehouse
+    build:
+      <<: *warehouse-build
+      target: silver
+    image: datapilot-warehouse:silver
+    environment:
+      <<: *loader-env
+      PGUSER: datapilot_dbt
+      PGPASSWORD: ${DBT_PASSWORD:?Set a local dbt password}
+    command: [python, -m, warehouse.silver]
+
+  checks:
+    <<: *silver
+    image: datapilot-warehouse:checks
+    build:
+      <<: *warehouse-build
+      target: checks
+    environment:
+      <<: *loader-env
+      DBT_PASSWORD: ${DBT_PASSWORD:?Set a local dbt password}
+      API_PASSWORD: ${API_PASSWORD:?Set a local API password}
+    command: [python, -m, pytest, -q, -p, "no:cacheprovider"]
+
+  api:
+    build:
+      <<: *warehouse-build
+      target: api
+    profiles: [api]
+    environment: &api-env
+      PGHOST: db
+      PGDATABASE: datapilot
+      API_PASSWORD: ${API_PASSWORD:?Set a local API password}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [warehouse, api]
+    volumes:
+      - type: bind
+        source: ./artifacts/forecasting-lab
+        target: /app/artifacts/forecasting-lab
+        read_only: true
+        bind:
+          create_host_path: false
+
+  lab-publisher:
+    profiles: [tools]
+    build:
+      <<: *warehouse-build
+      target: publisher
+    environment: *api-env
+    networks: [warehouse]
+    volumes:
+      - type: bind
+        source: ./artifacts
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./artifacts/forecasting-lab
+        target: /app/artifacts/forecasting-lab
+        bind:
+          create_host_path: false
+
+  lab:
+    profiles: [tools]
+    build:
+      <<: *warehouse-build
+      target: lab
+    environment: *api-env
+    networks: [warehouse]
+
+networks:
+  api: {}
+  warehouse:
+    internal: true
+
+volumes:
+  pgdata:
