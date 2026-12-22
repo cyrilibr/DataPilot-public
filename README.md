@@ -4,7 +4,9 @@
 
 **A local-first retail analytics platform where every figure can show its work.** DataPilot turns an Olist archive into a versioned PostgreSQL warehouse and brings business metrics, historical forecast backtests and pipeline evidence into a seven-workspace web application.
 
-**[Watch the 57-second trailer](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-portfolio.1/DataPilot-Trailer.mp4)** · [Try the demo](#try-the-seven-workspaces) · [Product gallery](docs/gallery/README.md) · [Architecture](#architecture) · [Engineering evidence](docs/ENGINEERING_EVIDENCE.md)
+**[Download Interactive Demo](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html)** · **[Watch the 57-second trailer](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-portfolio.1/DataPilot-Trailer.mp4)** · [Install the full system](docs/INSTALL.md) · [Product gallery](docs/gallery/README.md) · [Architecture](#architecture) · [Engineering evidence](docs/ENGINEERING_EVIDENCE.md)
+
+The demo is one HTML file (1.7 MB). Download it and open it in a desktop browser: all seven workspaces work offline, with nothing to install. It uses synthetic data and recorded Copilot answers, and is not connected to a backend. [Release notes and checksum](https://github.com/cyrilibr/DataPilot-public/releases/tag/v1.0.0-demo.1)
 
 `Python 3.12` · `FastAPI` · `PostgreSQL 16` · `dbt` · `React 19` · `TypeScript` · `Docker Compose` · `GitHub Actions`
 
@@ -20,11 +22,13 @@
 - **Narrow data access.** The API reads approved views through a read-only role. The database has no host port. [Access boundaries](docs/ARCHITECTURE_DIAGRAMS.md#d-governance-and-api-access-boundaries)
 - **Tested against real PostgreSQL.** 1,404 backend tests, 622 frontend tests and 59 enforced data checks. [Verified at release](#verified-at-release)
 
-**More documentation:** [full installation](docs/INSTALL.md) · [developer documentation](docs/README.md) · [V1.0.0 release record](docs/RELEASE_RECORD_V1.md) · [V1 limitations](#v1-limitations)
+**More documentation:** [developer documentation](docs/README.md) · [V1.0.0 release record](docs/RELEASE_RECORD_V1.md) · [V1 limitations](#v1-limitations)
 
 ## Try the seven workspaces
 
-Install [Git](https://git-scm.com/downloads) and [Node.js 26.14.0 with npm](https://nodejs.org/download/release/v26.14.0/). The demo runs entirely in the browser with labelled synthetic fixtures. It needs no backend, database, Olist download, API keys or paid services.
+The quickest way is the [downloadable demo](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html), which needs no installation. [How it is built and tested](docs/OFFLINE_DEMO.md).
+
+To run the same interface from source, install [Git](https://git-scm.com/downloads) and [Node.js 26.14.0 with npm](https://nodejs.org/download/release/v26.14.0/). The demo runs entirely in the browser with labelled synthetic fixtures. It needs no backend, database, Olist download, API keys or paid services.
 
 **PowerShell**
 
@@ -113,7 +117,7 @@ The following figures come from the V1.0.0 release record. Frontend, backend and
 - **Historical forecasting only.** No operational forecast and no calibration guarantee. Interval coverage is below target.
 - **Copilot.** Deterministic backend and frontend fixture replay only. The live Copilot is intentionally not enabled, and there is no LLM inference.
 - **Full-stack qualification.** Tested on an isolated Linux Docker Engine under WSL2. Native Windows Docker Desktop, Git Bash for full-stack installation and standalone Linux are unverified.
-- **Not tested:** assistive technology, non-Chromium browsers, a process kill during the open publication transaction, and a synthetic 50-week end-to-end Lab run (the Olist end-to-end run was accepted instead).
+- **Not tested:** assistive technology, non-Chromium browsers for the full system, a process kill during the open publication transaction, and a synthetic 50-week end-to-end Lab run (the Olist end-to-end run was accepted instead).
 - **Build drift.** Cold builds download pinned wheels, one pinned Debian package and npm packages from live indexes, so a future rebuild can fail without any repository change.
 - **Not production software.** No production-readiness claim is made.
 
