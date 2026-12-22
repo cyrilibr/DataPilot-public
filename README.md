@@ -1,12 +1,26 @@
+![DataPilot: retail analytics that shows its work. An evidence panel lists the figure, its dates and its dataset version. Synthetic fixture data.](docs/gallery/launch/datapilot-banner.png)
+
 # DataPilot
 
-DataPilot is a local-first retail analytics platform. It turns an Olist archive into a versioned PostgreSQL warehouse and brings business metrics, historical forecast backtests and pipeline evidence into a seven-workspace web application.
+**A local-first retail analytics platform where every figure can show its work.** DataPilot turns an Olist archive into a versioned PostgreSQL warehouse and brings business metrics, historical forecast backtests and pipeline evidence into a seven-workspace web application.
 
-[Quick demo](#try-the-seven-workspaces) · [Product gallery](docs/gallery/README.md) · [Full installation](docs/INSTALL.md) · [Developer documentation](docs/README.md) · [V1.0.0 release record](docs/RELEASE_RECORD_V1.md)
+**[Watch the 57-second trailer](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-portfolio.1/DataPilot-Trailer.mp4)** · [Try the demo](#try-the-seven-workspaces) · [Product gallery](docs/gallery/README.md) · [Architecture](#architecture) · [Engineering evidence](docs/ENGINEERING_EVIDENCE.md)
 
-[![DataPilot Executive overview in the light theme: seven KPI cards headed by R$1,397,021 delivered merchandise GMV, above daily GMV and order-volume charts, labelled Synthetic demo data.](docs/gallery/hero/overview-light.png)](docs/gallery/README.md)
+`Python 3.12` · `FastAPI` · `PostgreSQL 16` · `dbt` · `React 19` · `TypeScript` · `Docker Compose` · `GitHub Actions`
 
-*Executive overview. Every image in this README is a screenshot of the unchanged V1.0.0 frontend in mock mode, on synthetic fixtures: the figures shown are not the Olist results. More frames, dark theme, mobile and the architecture diagrams are in the [product gallery](docs/gallery/README.md).*
+![Animated preview: opening the Home furnishings figure shows its amount, date interval and dataset version. Synthetic fixture data.](docs/gallery/launch/datapilot-preview.gif)
+
+*Images in this README and the trailer show the V1.0.0 interface in mock mode, on synthetic fixtures. The figures shown are not the Olist results.*
+
+## Engineering highlights
+
+- **Atomic publication.** dbt builds Silver and Gold in a candidate schema. One transaction publishes the data with its quality evidence, or publishes nothing. [Publication pipeline](docs/ARCHITECTURE_DIAGRAMS.md#b-warehouse-publication-and-pipeline-orchestration)
+- **Traceable figures.** Metrics have written definitions and denominators. The interface shows the dates and dataset version behind each figure. [Metric definitions](docs/METRICS.md)
+- **Forecasts judged on the past.** Seven models compared by rolling backtest under a frozen protocol, with interval coverage reported even where it misses its target. [Forecasting Lab](docs/FORECASTING_LAB.md)
+- **Narrow data access.** The API reads approved views through a read-only role. The database has no host port. [Access boundaries](docs/ARCHITECTURE_DIAGRAMS.md#d-governance-and-api-access-boundaries)
+- **Tested against real PostgreSQL.** 1,404 backend tests, 622 frontend tests and 59 enforced data checks. [Verified at release](#verified-at-release)
+
+**More documentation:** [full installation](docs/INSTALL.md) · [developer documentation](docs/README.md) · [V1.0.0 release record](docs/RELEASE_RECORD_V1.md) · [V1 limitations](#v1-limitations)
 
 ## Try the seven workspaces
 
@@ -50,7 +64,9 @@ If port 5173 is occupied, stop the process using it before restarting Vite. Run 
 | **System Monitoring** | Bounded readiness, component state and orchestration summary, each section with its own observation time. Not a telemetry or SLA dashboard | `/api/v1/operations/health` (opt-in) |
 | **Data Catalog** | Warehouse objects, their metadata and one-hop lineage | `/api/v1/catalog/*` |
 
-[See every workspace, dark mode and mobile in the product gallery.](docs/gallery/README.md)
+[![DataPilot Executive overview in the light theme: seven KPI cards headed by R$1,397,021 delivered merchandise GMV, above daily GMV and order-volume charts, labelled Synthetic demo data.](docs/gallery/hero/overview-light.png)](docs/gallery/README.md)
+
+*Executive overview, synthetic fixtures.* [See every workspace, dark mode and mobile in the product gallery.](docs/gallery/README.md)
 
 ## Architecture
 
