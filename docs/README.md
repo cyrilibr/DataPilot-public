@@ -12,6 +12,7 @@ Start with the [synthetic quick demo](../README.md#try-the-seven-workspaces), th
 | Data quality and governance | [Quality evidence and access boundaries](ARCHITECTURE_DIAGRAMS.md#d-governance-and-api-access-boundaries), [release evidence](ENGINEERING_EVIDENCE.md) |
 | Pipeline and monitoring | [Publication and orchestration diagram](ARCHITECTURE_DIAGRAMS.md#b-warehouse-publication-and-pipeline-orchestration), [pipeline mechanics](DP06D.md), [Monitoring](DP06D_MONITORING.md) |
 | Tests and CI | [Engineering evidence](ENGINEERING_EVIDENCE.md), [local frontend and contract tests](../frontend/README.md), [frontend workflow](../.github/workflows/frontend-ci.yml), [warehouse and API workflow](../.github/workflows/bronze.yml) |
+| Offline demo | [Single-file build](OFFLINE_DEMO.md), [verification report](offline-demo/VERIFICATION.md) |
 | Release | [V1.0.0 record and limitations](RELEASE_RECORD_V1.md), [qualification checklist](RELEASE.md) |
 
 | Directory | Contents |

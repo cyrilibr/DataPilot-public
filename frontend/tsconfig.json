@@ -14,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "offline", "vite.config.ts", "vite.offline.config.ts"]
 }

@@ -3,10 +3,10 @@ name: Frontend CI
 # Contract and extractor paths are included so a backend-only contract change still runs the parity check below.
 on:
   pull_request:
-    paths: ['frontend/**', '.github/workflows/frontend-ci.yml', 'contracts/openapi.yaml', 'tools/**', 'backend/requirements.txt']
+    paths: ['frontend/**', '.github/workflows/frontend-ci.yml', 'contracts/openapi.yaml', 'tools/**', 'backend/requirements.txt', 'LICENSE']
   push:
     branches: [main, feat/frontend]
-    paths: ['frontend/**', '.github/workflows/frontend-ci.yml', 'contracts/openapi.yaml', 'tools/**', 'backend/requirements.txt']
+    paths: ['frontend/**', '.github/workflows/frontend-ci.yml', 'contracts/openapi.yaml', 'tools/**', 'backend/requirements.txt', 'LICENSE']
 
 permissions:
   contents: read
@@ -47,3 +47,45 @@ jobs:
         env:
           DATAPILOT_CONTRACT_EXAMPLES: ${{ runner.temp }}/contract-examples.json
       - run: npm run build
+
+  # The single-file demo (docs/OFFLINE_DEMO.md): built from the lockfile, then opened over file:// with the network off.
+  offline-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build:offline
+      - name: Check that the build is one file, and report its size and checksum
+        working-directory: frontend/dist-offline
+        run: |
+          test "$(ls -A)" = "$(printf 'DataPilot-Demo.html\nDataPilot-Demo.html.sha256')"
+          sha256sum -c DataPilot-Demo.html.sha256
+          {
+            echo '### DataPilot-Demo.html'
+            echo "- Size: $(stat -c %s DataPilot-Demo.html) bytes"
+            echo "- SHA-256: \`$(cut -d' ' -f1 DataPilot-Demo.html.sha256)\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DataPilot-Demo
+          path: frontend/dist-offline/
+          if-no-files-found: error
+          retention-days: 14
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
+      - run: npm run test:offline
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: offline-test-results
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

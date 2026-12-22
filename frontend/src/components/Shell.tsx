@@ -4,7 +4,9 @@ import type { Theme } from '../state/useTheme'
 import { CommandPalette, type Command } from './CommandPalette'
 import { EvidencePanel } from './EvidencePanel'
 import * as motion from 'motion/react-m'
+import { HOME, OFFLINE } from '../lib/links'
 import { capture, EASE } from '../lib/motion'
+import { OfflineDemo } from './OfflineDemo'
 import { Icons } from './ui'
 import { BrandMark, WORKSPACES, type Route } from './workspaces'
 
@@ -108,7 +110,7 @@ export function Shell({ route, theme, onToggleTheme, copilotStatus = 'not_connec
         className={`fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-frame lg:border-r-0 [transition:translate_300ms_cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:w-auto lg:translate-x-0 ${menu ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-[60px] items-center gap-2.5 px-5">
-          <a href="/" aria-label="DataPilot home" className="rounded-[9px] transition hover:brightness-110"><BrandMark /></a>
+          <a href={HOME} aria-label="DataPilot home" className="rounded-[9px] transition hover:brightness-110"><BrandMark /></a>
           <span className="leading-none">
             <span className="block text-[15px] font-medium tracking-[-0.02em]">DataPilot</span>
             <span className="mt-1 block text-[11.5px] text-ink3">Intelligence OS</span>
@@ -143,6 +145,7 @@ export function Shell({ route, theme, onToggleTheme, copilotStatus = 'not_connec
         </nav>
         <div className="mx-3 mb-3 rounded-[10px] bg-hover px-3.5 py-3 text-[11.5px] leading-relaxed text-ink3">
           Historical retail analytics from a published snapshot, not real-time data.
+          {OFFLINE && <OfflineDemo className="mt-1.5 block font-medium text-accent hover:underline" />}
         </div>
       </aside>
 
