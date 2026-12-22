@@ -57,10 +57,12 @@ axe-core, WCAG 2.0 to 2.2 A and AA rules, in Chromium: the landing, the About di
 
 An LF copy of the sources in another folder, with a `.env` that set `VITE_API_MODE=real`, gave the same SHA-256 as the CRLF checkout. Both ran on one Windows computer with the same installed packages.
 
+The Linux build in CI has the same size and another SHA-256, `c918b46fdec071082b8c67edfff8239eddfa3537c60751cd66e1f6629c87a049`. A comparison of the two files found three different characters, each the last digit of an `oklab()` colour value in the stylesheet (for example `-.00476401` and `-.00476402`). The scripts, markup, data and licences are identical.
+
 ## Not tested
 
 - The landing page was tested for function in all three engines, but not compared with the standard build pixel by pixel.
 - Safari itself (WebKit is its engine, not the product), Edge, and any phone or tablet.
 - Screen readers.
-- macOS and Linux, for the build or the file.
+- macOS, for the build or the file. On Linux, only the automated tests in CI ran.
 - The two GitHub links were checked as addresses, not opened from the file.

@@ -19,7 +19,7 @@ Set `DATAPILOT_SHOTS=<folder>` when running the tests to save review screenshots
 
 The [frontend workflow](../.github/workflows/frontend-ci.yml) builds the file from the lockfile, reports its size and checksum, keeps it as a run artifact, and runs the same tests in Chromium, Firefox and WebKit on Linux. The [verification report](offline-demo/VERIFICATION.md) has the results recorded before release.
 
-The same sources and lockfile give the same bytes, from a CRLF or LF checkout and from any folder. Variables named `VITE_*` do not reach this build, so a local `.env` cannot switch it to the real API.
+On one operating system, the same sources and lockfile give the same bytes, from a CRLF or LF checkout and from any folder. Builds on Windows and Linux have the same size but different checksums: Tailwind rounds the last digit of three colour values differently. The difference is far too small to see. Compare a download with the checksum published next to it. Variables named `VITE_*` do not reach this build, so a local `.env` cannot switch it to the real API.
 
 ## How it works
 
