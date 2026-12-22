@@ -9,6 +9,7 @@ npm ci                 # use `npm install` only when changing dependencies
 cp .env.example .env   # VITE_API_MODE=mock (default) | real, VITE_API_BASE_URL=http://127.0.0.1:8000
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 npm run typecheck && npm run lint && npm test && npm run build
+npm run build:offline  # the whole mock frontend in one HTML file, see ../docs/OFFLINE_DEMO.md
 ```
 
 **Complete suite, as CI runs it.** A plain `npm test` skips the contract parity test, because its input is generated rather than committed. From the repository root, with Python 3.12 and the backend's PyYAML pin (`PyYAML==6.0.4`, `backend/requirements.txt`):
