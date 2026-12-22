@@ -42,6 +42,7 @@ const title = (page: Page, name: string) => page.getByRole('heading', { level: 1
 const open = async (page: Page, demo: string, route: string, extra = '') => {
   await page.goto(`${demo}?app&copilot=fixture${extra}#${route}`)
   await expect(title(page, WORKSPACES.find(([r]) => route.startsWith(r))![1])).toBeVisible()
+  await expect(page).toHaveTitle(/ · DataPilot$/) // set once the shell listens for shortcuts, just after the first paint
 }
 const panel = (page: Page) => page.locator('#evidence')
 

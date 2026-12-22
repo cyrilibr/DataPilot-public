@@ -62,7 +62,7 @@ The Linux build in CI has the same size and another SHA-256, `c918b46fdec071082b
 ## Not tested
 
 - The landing page was tested for function in all three engines, but not compared with the standard build pixel by pixel.
-- Safari itself (WebKit is its engine, not the product), Edge, and any phone or tablet.
+- Safari itself (WebKit is its engine, not the product), and any phone or tablet. Microsoft Edge 159 had only a short check on Windows: the landing page, the seven workspaces and an empty console.
 - Screen readers.
 - macOS, for the build or the file. On Linux, only the automated tests in CI ran.
 - The two GitHub links were checked as addresses, not opened from the file.

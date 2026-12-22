@@ -6,6 +6,7 @@ export default defineConfig({
   testMatch: '*.pw.ts', // Vitest claims *.test.ts and *.spec.ts
   outputDir: '../test-results',
   fullyParallel: true,
+  timeout: process.env.CI ? 90_000 : 30_000, // the longest WebKit tests can pass 30 s on a slow CI runner
   forbidOnly: !!process.env.CI,
   workers: process.env.CI ? 4 : 6,
   reporter: [['list'], ['json', { outputFile: '../test-results/report.json' }]],
