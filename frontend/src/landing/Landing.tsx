@@ -1,9 +1,11 @@
 import { useScroll } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useEffect, useId, useRef, useState } from 'react'
+import { OfflineDemo } from '../components/OfflineDemo'
 import { BrandMark } from '../components/workspaces'
 import { Icons } from '../components/ui'
 import { useTheme, type Theme } from '../state/useTheme'
+import { appHref, HOME, OFFLINE } from '../lib/links'
 import { capture, EASE, prefersReducedMotion } from '../lib/motion'
 import { Chapters, reveal } from './Chapters'
 import { answer, SUGGESTED, type Answer } from './data'
@@ -26,13 +28,14 @@ function Nav({ dark, theme, onTheme }: { dark: boolean; theme: Theme; onTheme: (
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-500 ${scrolled ? (dark && theme === 'light' ? 'bg-[#1b222c]/70 shadow-[0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-xl' : 'bg-[var(--l-nav)] shadow-[0_1px_0_var(--l-nav-line)] backdrop-blur-xl') : ''}`}>
       <nav aria-label="Main" className="mx-auto flex h-16 max-w-[1280px] items-center gap-6 px-6 md:px-10">
-        <a href="/" className={`flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.02em] ${night ? 'text-[#eef0f2]' : 'text-[#1a2431]'}`}><BrandMark size={26} />DataPilot</a>
+        <a href={HOME} className={`flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.02em] ${night ? 'text-[#eef0f2]' : 'text-[#1a2431]'}`}><BrandMark size={26} />DataPilot</a>
         <div className="ml-6 hidden items-center gap-1 md:flex">
           <a className={link} href="#morning">Overview</a><a className={link} href="#ask">Copilot</a><a className={link} href="#backtest">Backtest</a><a className={link} href="#proof">Evidence</a>
+          {OFFLINE && <OfflineDemo className={link} />}
         </div>
         <button type="button" onClick={onTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           className={`ml-auto grid size-9 place-items-center rounded-full transition hover:bg-white/10 active:scale-95 [&_svg]:size-[17px] ${night ? 'text-[#c2cad4] hover:text-white' : 'text-[#46525f] hover:bg-[#1a2431]/5 hover:text-[#1a2431]'}`}>{theme === 'dark' ? Icons.sun : Icons.moon}</button>
-        <a href="/app#overview" className={`rounded-full px-4 py-2 text-[14px] font-medium transition active:scale-[0.97] ${dark && theme === 'light' ? 'bg-[#eef0f2] text-[#1a2431] hover:bg-white' : 'cta'}`}>Open DataPilot</a>
+        <a href={appHref('overview')} className={`rounded-full px-4 py-2 text-[14px] font-medium transition active:scale-[0.97] ${dark && theme === 'light' ? 'bg-[#eef0f2] text-[#1a2431] hover:bg-white' : 'cta'}`}>Open DataPilot</a>
       </nav>
     </header>
   )
@@ -100,10 +103,10 @@ function Close({ theme }: { theme: Theme }) {
         <m.h2 {...reveal()} className="mx-auto m-0 max-w-[820px] text-[clamp(40px,5vw,68px)] font-medium leading-[1.03] tracking-[-0.04em] text-[#eef0f2]">Start with the question you have today.</m.h2>
         <m.p {...reveal(0.1)} className="mx-auto m-0 mt-6 max-w-[520px] text-[18px] leading-[1.55] text-[#aeb8c4]">DataPilot runs on your machine, reads a published snapshot and shows its work.</m.p>
         <m.div {...reveal(0.2)} className="mt-10">
-          <a href={replay ? '/app?copilot=fixture#copilot' : '/app#overview'} className={`inline-flex h-[54px] items-center rounded-full px-7 text-[15.5px] font-medium transition active:scale-[0.97] ${theme === 'dark' ? 'cta' : 'bg-[#eef0f2] text-[#1a2431] hover:bg-white'}`}>{replay ? 'Open Copilot demo' : 'Open the Executive overview'}</a>
+          <a href={replay ? appHref('copilot', true) : appHref('overview')} className={`inline-flex h-[54px] items-center rounded-full px-7 text-[15.5px] font-medium transition active:scale-[0.97] ${theme === 'dark' ? 'cta' : 'bg-[#eef0f2] text-[#1a2431] hover:bg-white'}`}>{replay ? 'Open Copilot demo' : 'Open the Executive overview'}</a>
           <p className="m-0 mt-3 text-[13.5px] text-[#aeb8c4]">{replay ? 'Opens the workspace in fixture replay: only the recorded examples are answered.' : 'Opens the workspace on your published data. The AI Copilot is not connected in this build.'}</p>
         </m.div>
-        {replay && <m.a {...reveal(0.3)} href="/app#overview" className="mt-5 inline-block text-[14px] font-medium text-[#c8d6ea] underline-offset-4 dark:text-[#5eead4] hover:underline">Or open the Executive overview</m.a>}
+        {replay && <m.a {...reveal(0.3)} href={appHref('overview')} className="mt-5 inline-block text-[14px] font-medium text-[#c8d6ea] underline-offset-4 dark:text-[#5eead4] hover:underline">Or open the Executive overview</m.a>}
       </div>
       <div aria-hidden className="pointer-events-none relative -mt-24 h-[620px]"><Scene variant={theme === 'dark' ? 'night' : 'dusk'} progress={scrollYProgress} labels={false} /></div>
     </section>
@@ -116,7 +119,8 @@ function Footer() {
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-8 gap-y-4 border-t border-white/[0.07] pt-8">
         <span className="flex items-center gap-2.5 font-medium text-[#d6dce2]"><BrandMark size={22} />DataPilot</span>
         <span>Retail analytics that shows its work. Synthetic demo data on this page.</span>
-        <span className="ml-auto flex gap-6"><a className="hover:text-white" href="/app#overview">Overview</a><a className="hover:text-white" href="/app#forecasting">Forecasting Lab</a>{copilotReplay() && <a className="hover:text-white" href="/app?copilot=fixture#copilot">AI Copilot</a>}</span>
+        {OFFLINE && <OfflineDemo className="hover:text-white" />}
+        <span className="ml-auto flex gap-6"><a className="hover:text-white" href={appHref('overview')}>Overview</a><a className="hover:text-white" href={appHref('forecasting')}>Forecasting Lab</a>{copilotReplay() && <a className="hover:text-white" href={appHref('copilot', true)}>AI Copilot</a>}</span>
       </div>
     </footer>
   )

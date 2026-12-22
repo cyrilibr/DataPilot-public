@@ -4,6 +4,7 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import { KpiGrid } from '../components/Kpis'
 import { addDays, longDate } from '../lib/dates'
 import { formatBRL, formatInt } from '../lib/format'
+import { appHref } from '../lib/links'
 import { metric } from '../lib/metrics'
 import { EASE, prefersReducedMotion } from '../lib/motion'
 import { summaryMetrics } from '../mock/data'
@@ -168,13 +169,13 @@ export function Chapters() {
   const replay = copilotReplay()
   return (
     <>
-      <Chapter id="morning" title="The morning you open DataPilot." body="Seven figures, already read for you. GMV, orders, basket, delivery and reviews, each one a click from its source." href="/app#overview" cta="Open the overview" ui={<Morning />}
+      <Chapter id="morning" title="The morning you open DataPilot." body="Seven figures, already read for you. GMV, orders, basket, delivery and reviews, each one a click from its source." href={appHref('overview')} cta="Open the overview" ui={<Morning />}
         bg="var(--l-ch1)" />
-      <Chapter id="ask" flip title="The question you ask." body="Try one of the scripted examples. Each answer comes back with its chart and the synthetic fixture it was read from. This demo answers nothing else." href={replay ? '/app?copilot=fixture#copilot' : '/app#overview'} cta={replay ? 'Try the copilot' : 'Open the overview'} ui={<Ask />}
+      <Chapter id="ask" flip title="The question you ask." body="Try one of the scripted examples. Each answer comes back with its chart and the synthetic fixture it was read from. This demo answers nothing else." href={replay ? appHref('copilot', true) : appHref('overview')} cta={replay ? 'Try the copilot' : 'Open the overview'} ui={<Ask />}
         bg="var(--l-ch2)" />
-      <Chapter id="backtest" title="The model, checked against the past." body="Each model is scored on weeks whose results are already known, with a nominal 80% interval around every prediction. The forecasters here are synthetic stand-ins. A backtest shows how a model did, not what comes next." href="/app#forecasting" cta="Open the Forecasting Lab" ui={<Backtest />}
+      <Chapter id="backtest" title="The model, checked against the past." body="Each model is scored on weeks whose results are already known, with a nominal 80% interval around every prediction. The forecasters here are synthetic stand-ins. A backtest shows how a model did, not what comes next." href={appHref('forecasting')} cta="Open the Forecasting Lab" ui={<Backtest />}
         bg="var(--l-ch3)" />
-      <Chapter id="proof" flip dark title="A number you can defend." body="Every figure opens onto its definition, its inputs and the exact request behind it." href="/app#overview" cta="See the evidence" ui={<Proof />}
+      <Chapter id="proof" flip dark title="A number you can defend." body="Every figure opens onto its definition, its inputs and the exact request behind it." href={appHref('overview')} cta="See the evidence" ui={<Proof />}
         bg="var(--l-ch4)" />
     </>
   )
