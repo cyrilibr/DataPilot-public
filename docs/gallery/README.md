@@ -256,3 +256,7 @@ Diagrams B and C are tall and are linked above rather than embedded.
 ## Sizes
 
 About 29 MB in total. The two landing-page frames are the largest (4 to 5 MB each) because of the layered artwork.
+
+## Launch graphics
+
+The [README banner](launch/datapilot-banner.png) and [animated preview](launch/datapilot-preview.gif) are composed from the same mock-mode interface, on synthetic fixtures, and are not listed in `manifest.json`. Like the rest of the gallery, they are outside the [code licence](../../LICENSE).
