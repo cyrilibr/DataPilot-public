@@ -4,9 +4,9 @@
 
 **A local-first retail analytics platform where every figure can show its work.** DataPilot turns an Olist archive into a versioned PostgreSQL warehouse and brings business metrics, historical forecast backtests and pipeline evidence into a seven-workspace web application.
 
-**[Download Interactive Demo](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html)** · **[Watch the 57-second trailer](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-portfolio.1/DataPilot-Trailer.mp4)** · [Install the full system](docs/INSTALL.md) · [Product gallery](docs/gallery/README.md) · [Architecture](#architecture) · [Engineering evidence](docs/ENGINEERING_EVIDENCE.md)
+**[Try the interactive demo](https://cyrilibr.github.io/DataPilot-public/)** · [Download offline HTML](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html) · **[Watch the 57-second trailer](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-portfolio.1/DataPilot-Trailer.mp4)** · [Install the full system](docs/INSTALL.md) · [Product gallery](docs/gallery/README.md) · [Architecture](#architecture) · [Engineering evidence](docs/ENGINEERING_EVIDENCE.md)
 
-The demo is one HTML file (1.7 MB). Download it and open it in a desktop browser: all seven workspaces work offline, with nothing to install. It uses synthetic data and recorded Copilot answers, and is not connected to a backend. [Release notes and checksum](https://github.com/cyrilibr/DataPilot-public/releases/tag/v1.0.0-demo.1)
+The live GitHub Pages demo serves the exact verified `v1.0.0-demo.1` single-file HTML artifact (1.7 MB) directly in your browser—or download it to run offline with nothing to install. All seven workspaces use synthetic fixture data, precomputed backtests, and recorded Copilot answers, with no backend connection. [Release notes and checksum](https://github.com/cyrilibr/DataPilot-public/releases/tag/v1.0.0-demo.1)
 
 `Python 3.12` · `FastAPI` · `PostgreSQL 16` · `dbt` · `React 19` · `TypeScript` · `Docker Compose` · `GitHub Actions`
 
@@ -26,7 +26,7 @@ The demo is one HTML file (1.7 MB). Download it and open it in a desktop browser
 
 ## Try the seven workspaces
 
-The quickest way is the [downloadable demo](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html), which needs no installation. [How it is built and tested](docs/OFFLINE_DEMO.md).
+The quickest way is the **[live GitHub Pages demo](https://cyrilibr.github.io/DataPilot-public/)** or the [downloadable offline HTML file](https://github.com/cyrilibr/DataPilot-public/releases/download/v1.0.0-demo.1/DataPilot-Demo.html), both of which need no installation. [How it is built and tested](docs/OFFLINE_DEMO.md).
 
 To run the same interface from source, install [Git](https://git-scm.com/downloads) and [Node.js 26.14.0 with npm](https://nodejs.org/download/release/v26.14.0/). The demo runs entirely in the browser with labelled synthetic fixtures. It needs no backend, database, Olist download, API keys or paid services.
 
